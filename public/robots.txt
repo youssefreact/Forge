@@ -9,7 +9,7 @@ Disallow: /ar/admin/
 Disallow: /api/
 
 # Host
-Host: https://the-forge-one.vercel.app
+Host: https://elmohamadi.site
 
 # Sitemaps
-Sitemap: https://the-forge-one.vercel.app/sitemap.xml
+Sitemap: https://elmohamadi.site/sitemap.xml

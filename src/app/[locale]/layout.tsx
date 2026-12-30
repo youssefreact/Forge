@@ -9,6 +9,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
+import { SITE_CONFIG } from "@/lib/constants";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -39,6 +40,7 @@ export function generateStaticParams() {
 }
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_CONFIG.url),
   title: "Youssef Elmohamadi | Frontend Developer | The Forge",
   description:
     "Hi, I'm Youssef, a Frontend Developer and Computer Science student. Explore my projects and articles on React, Next.js, and more.",
@@ -55,8 +57,8 @@ export const metadata: Metadata = {
     title: "Youssef Elmohamadi | Frontend Developer | The Forge",
     description:
       "Hi, I'm Youssef, a Frontend Developer and Computer Science student. Explore my projects and articles on React, Next.js, and more.",
-    url: "https://the-forge-one.vercel.app/",
-    images: ["https://the-forge-one.vercel.app/elmohammadi.jpg"],
+    url: `${SITE_CONFIG.url}/`,
+    images: [SITE_CONFIG.ogImage],
     siteName: "the Forge",
     type: "website",
   },
@@ -67,7 +69,7 @@ export const metadata: Metadata = {
     title: "Youssef Elmohamadi | Frontend Developer | The Forge",
     description:
       "Hi, I'm Youssef, a Frontend Developer and Computer Science student. Explore my projects and articles on React, Next.js, and more.",
-    images: ["https://the-forge-one.vercel.app/elmohammadi.jpg"],
+    images: [SITE_CONFIG.ogImage],
   },
 };
 

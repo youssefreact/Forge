@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 
 const BASE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://the-forge-one.vercel.app"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://elmohamadi.site"
 ).replace(/\/+$/, "");
 
 const API_BASE = (

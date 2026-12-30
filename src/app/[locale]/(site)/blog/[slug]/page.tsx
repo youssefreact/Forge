@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import SingleBlogClient from "./SingleBlogClient";
 import { getArticleForEndUser } from "@/lib/api/articles";
 import { generateSEO } from "@/utils/seo";
+import { SITE_CONFIG } from "@/lib/constants";
 import JsonLd from "../../components/JsonLd";
 import { unwrapField } from "@/utils/slug";
 import { localizeArticleContent } from "@/utils/articleContentTranslations";
@@ -68,7 +69,7 @@ export default async function SingleBlogPage({ params }: Props) {
   const jsonLd = generateArticleSchema({
     title,
     description: excerpt,
-    image: blogPost.feature_image || "https://the-forge-one.vercel.app/seo/home-preview.jpg",
+    image: blogPost.feature_image || `${SITE_CONFIG.url}/seo/home-preview.jpg`,
     datePublished: blogPost.created_at,
     dateModified: blogPost.updated_at || blogPost.created_at,
     slug: slug,

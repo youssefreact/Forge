@@ -5,6 +5,7 @@ import Hero from "./components/Hero";
 import Newsletter from "./components/Newsletter";
 import Projects from "./components/Projects";
 import { generateSEO } from "@/utils/seo";
+import { SITE_CONFIG } from "@/lib/constants";
 import { getHomeData, type Profile, type SocialLink, type HomeProject, type HomeArticle } from "@/lib/api/home";
 import JsonLd from "./components/JsonLd";
 
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
   const homePageDescription = isAr
     ? "مرحباً بك في موقع يوسف المحمدي The Forge، مطور واجهات أمامية وطالب علوم حاسب. استعرض مشاريعي، مقالاتي، وكورساتي في React و Next.js و .NET."
     : "Welcome to the portfolio of Youssef Elmohamadi The Forge, a Frontend Developer and Computer Science student. Explore my projects, blog posts, and skills in React, Next.js, and modern web development.";
-  const homePageImage = "https://the-forge-one.vercel.app/seo/home-preview.jpg";
+  const homePageImage = `${SITE_CONFIG.url}/seo/home-preview.jpg`;
 
   return generateSEO({
     title: homePageTitle,

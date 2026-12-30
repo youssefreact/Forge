@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { generateSEO } from "@/utils/seo";
+import { SITE_CONFIG } from "@/lib/constants";
 import { getAboutData } from "@/lib/api/aboutPage";
 import { getTranslations } from "next-intl/server";
 import AboutClient from "./AboutClientPage";
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: AboutPageProps): Promise<Meta
   const aboutPageDescription = isAr
     ? "تعرّف على يوسف المحمدي، مطور واجهات أمامية وطالب علوم حاسب. اطلع على مهاراتي، خبراتي العملية، ومسيرتي التعليمية في بناء تطبيقات الويب الحديثة."
     : "Learn more about Youssef Elmohamadi, a Frontend Developer and Computer Science student. View my skills, experience, and academic background.";
-  const aboutPageImage = "https://the-forge-one.vercel.app/youssef.png";
+  const aboutPageImage = `${SITE_CONFIG.url}/youssef.png`;
 
   return generateSEO({
     title: aboutPageTitle,

@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import ContactClientPage from "./ContactClientPage";
 import { generateSEO } from "@/utils/seo";
+import { SITE_CONFIG } from "@/lib/constants";
 
 interface ContactPageProps {
   params: Promise<{
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: ContactPageProps): Promise<Me
   const contactPageDescription = isAr
     ? "تواصل مع يوسف المحمدي لبحث فرص التعاون، المشاريع البرمجية، أو الاستشارات التقنية. لنبني شيئاً رائعاً معاً!"
     : "Get in touch with Youssef Elmohamadi for collaborations, projects, or inquiries. Let's build something great together!";
-  const contactPageImage = "https://the-forge-one.vercel.app/youssef.png";
+  const contactPageImage = `${SITE_CONFIG.url}/youssef.png`;
 
   return generateSEO({
     title: contactPageTitle,
