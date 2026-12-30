@@ -14,12 +14,12 @@ export async function generateMetadata({ params }: AboutPageProps): Promise<Meta
   const isAr = locale === "ar";
 
   const aboutPageTitle = isAr
-    ? "نبذة عن يوسف المحمدي | مطور واجهات أمامية ومهندس برمجيات | The Forge"
-    : "About Youssef Elmohamadi | Frontend Developer | The Forge";
+    ? "نبذة عن يوسف المحمدي | مهندس برمجيات ومطور Full-Stack | The Forge"
+    : "About Youssef Elmohamadi | Full-Stack Software Engineer | The Forge";
   const aboutPageDescription = isAr
-    ? "تعرّف على يوسف المحمدي، مطور واجهات أمامية وطالب علوم حاسب. اطلع على مهاراتي، خبراتي العملية، ومسيرتي التعليمية في بناء تطبيقات الويب الحديثة."
-    : "Learn more about Youssef Elmohamadi, a Frontend Developer and Computer Science student. View my skills, experience, and academic background.";
-  const aboutPageImage = `${SITE_CONFIG.url}/youssef.png`;
+    ? "تعرّف على يوسف المحمدي، مهندس برمجيات ومطور Full-Stack وخريج علوم حاسب. اطلع على مهاراتي، خبراتي العملية، ومسيرتي الأكاديمية في بناء تطبيقات الويب الحديثة."
+    : "Learn more about Youssef Elmohamadi, a Full-Stack Software Engineer and Computer Science graduate. View my skills, professional experience, and academic background.";
+  const aboutPageImage = SITE_CONFIG.ogImage;
 
   return generateSEO({
     title: aboutPageTitle,
@@ -31,9 +31,13 @@ export async function generateMetadata({ params }: AboutPageProps): Promise<Meta
     keywords: isAr
       ? [
           "يوسف المحمدي",
-          "مطور واجهات أمامية",
+          "مهندس برمجيات",
+          "مطور Full-Stack",
+          "خريج علوم حاسب",
           "React",
           "Next.js",
+          ".NET",
+          "Laravel",
           "بورتفوليو",
           "مهارات",
           "خبرات",
@@ -41,9 +45,13 @@ export async function generateMetadata({ params }: AboutPageProps): Promise<Meta
         ]
       : [
           "Youssef Elmohamadi",
-          "frontend developer",
+          "Full-Stack Developer",
+          "Software Engineer",
+          "Computer Science Graduate",
           "React",
           "Next.js",
+          ".NET",
+          "Laravel",
           "portfolio",
           "skills",
           "experience",

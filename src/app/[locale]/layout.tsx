@@ -41,34 +41,45 @@ export function generateStaticParams() {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_CONFIG.url),
-  title: "Youssef Elmohamadi | Frontend Developer | The Forge",
+  title: "Youssef Elmohamadi | Full-Stack Software Engineer | The Forge",
   description:
-    "Hi, I'm Youssef, a Frontend Developer and Computer Science student. Explore my projects and articles on React, Next.js, and more.",
+    "Full-Stack Software Engineer & Computer Science graduate. Explore my projects, technical articles, and interactive courses on React, Next.js, .NET, and Laravel.",
   keywords: [
     "Youssef Elmohamadi",
-    "Frontend Developer",
+    "Full-Stack Developer",
+    "Software Engineer",
+    "Computer Science Graduate",
     "React",
     "Next.js",
-    "Computer Science",
-    "portfolio",
-    "the Forge",
+    "TypeScript",
+    ".NET",
+    "Laravel",
+    "Portfolio",
+    "The Forge",
   ],
   openGraph: {
-    title: "Youssef Elmohamadi | Frontend Developer | The Forge",
+    title: "Youssef Elmohamadi | Full-Stack Software Engineer | The Forge",
     description:
-      "Hi, I'm Youssef, a Frontend Developer and Computer Science student. Explore my projects and articles on React, Next.js, and more.",
+      "Full-Stack Software Engineer & Computer Science graduate. Explore my projects, technical articles, and interactive courses on React, Next.js, .NET, and Laravel.",
     url: `${SITE_CONFIG.url}/`,
-    images: [SITE_CONFIG.ogImage],
-    siteName: "the Forge",
+    images: [
+      {
+        url: SITE_CONFIG.ogImage,
+        width: 1200,
+        height: 630,
+        alt: "Youssef Elmohamadi — Full-Stack Software Engineer | The Forge",
+      },
+    ],
+    siteName: "The Forge",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
     site: "@elmohamadidev",
     creator: "@elmohamadidev",
-    title: "Youssef Elmohamadi | Frontend Developer | The Forge",
+    title: "Youssef Elmohamadi | Full-Stack Software Engineer | The Forge",
     description:
-      "Hi, I'm Youssef, a Frontend Developer and Computer Science student. Explore my projects and articles on React, Next.js, and more.",
+      "Full-Stack Software Engineer & Computer Science graduate. Explore my projects, technical articles, and interactive courses on React, Next.js, .NET, and Laravel.",
     images: [SITE_CONFIG.ogImage],
   },
 };

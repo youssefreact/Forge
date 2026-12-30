@@ -23,9 +23,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = unwrapField(blogPost.excerpt, locale);
 
   return generateSEO({
-    title,
+    title: `${title} | ${locale === "ar" ? "يوسف المحمدي" : "Youssef Elmohamadi"}`,
     description,
-    image: blogPost.feature_image,
+    image: blogPost.feature_image || undefined,
     type: "article",
     locale,
     asPath: `/blog/${slug}`,
@@ -69,7 +69,7 @@ export default async function SingleBlogPage({ params }: Props) {
   const jsonLd = generateArticleSchema({
     title,
     description: excerpt,
-    image: blogPost.feature_image || `${SITE_CONFIG.url}/seo/home-preview.jpg`,
+    image: blogPost.feature_image || SITE_CONFIG.ogImage,
     datePublished: blogPost.created_at,
     dateModified: blogPost.updated_at || blogPost.created_at,
     slug: slug,

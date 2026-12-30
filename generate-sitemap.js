@@ -188,6 +188,7 @@ async function generate() {
     { path: "/courses", changefreq: "daily", priority: 0.9 },
     { path: "/blog", changefreq: "weekly", priority: 0.8 },
     { path: "/projects", changefreq: "weekly", priority: 0.8 },
+    { path: "/privacy", changefreq: "monthly", priority: 0.3 },
   ];
 
   for (const sp of staticPaths) {

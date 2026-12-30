@@ -18,12 +18,12 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
   const isAr = locale === "ar";
 
   const homePageTitle = isAr
-    ? "يوسف المحمدي | مطور Fullstack وواجهات أمامية | The Forge"
-    : "Youssef Elmohamadi | Frontend Developer | The Forge";
+    ? "يوسف المحمدي | مهندس برمجيات ومطور Full-Stack | The Forge"
+    : "Youssef Elmohamadi | Full-Stack Software Engineer | The Forge";
   const homePageDescription = isAr
-    ? "مرحباً بك في موقع يوسف المحمدي The Forge، مطور واجهات أمامية وطالب علوم حاسب. استعرض مشاريعي، مقالاتي، وكورساتي في React و Next.js و .NET."
-    : "Welcome to the portfolio of Youssef Elmohamadi The Forge, a Frontend Developer and Computer Science student. Explore my projects, blog posts, and skills in React, Next.js, and modern web development.";
-  const homePageImage = `${SITE_CONFIG.url}/seo/home-preview.jpg`;
+    ? "مرحباً بك في موقع يوسف المحمدي (The Forge)، مهندس برمجيات ومطور Full-Stack وخريج علوم حاسب. استعرض مشاريعي، مقالاتي التقنية، وكورساتي في React و Next.js و .NET و Laravel."
+    : "Welcome to The Forge, the portfolio of Youssef Elmohamadi — Full-Stack Software Engineer and Computer Science graduate. Explore my projects, technical articles, and courses on React, Next.js, .NET, and Laravel.";
+  const homePageImage = SITE_CONFIG.ogImage;
 
   return generateSEO({
     title: homePageTitle,
@@ -35,25 +35,29 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
     keywords: isAr
       ? [
           "يوسف المحمدي",
-          "مطور واجهات أمامية",
+          "مهندس برمجيات",
+          "مطور Full-Stack",
+          "خريج علوم حاسب",
           "React",
           "Next.js",
-          "JavaScript",
+          ".NET",
+          "Laravel",
           "TypeScript",
           "تطوير الويب",
           "بورتفوليو",
-          "مهندس برمجيات",
         ]
       : [
           "Youssef Elmohamadi",
-          "frontend developer",
+          "Full-Stack Developer",
+          "Software Engineer",
+          "Computer Science Graduate",
           "React",
           "Next.js",
-          "JavaScript",
+          ".NET",
+          "Laravel",
           "TypeScript",
           "web development",
           "portfolio",
-          "software engineer",
         ],
   });
 }

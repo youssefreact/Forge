@@ -1,6 +1,22 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import SingleBlogClient from "../[slug]/SingleBlogClient";
 
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Seed Article",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
+
 export default function SeedArticlePage() {
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
+
   const mockBlogPost = {
     id: "seed-article",
     title: "The Ultimate Markdown & Components Test Article",

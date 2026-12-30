@@ -12,6 +12,7 @@ export const metadata = generateSEO({
   description:
     "Manage projects, blogs, and site settings from the admin dashboard.",
   type: "website",
+  noIndex: true,
   keywords: [
     "admin",
     "dashboard",

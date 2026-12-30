@@ -1,6 +1,23 @@
 // lib/schema-generator.ts
 import { SITE_CONFIG } from "./constants";
 
+const AUTHOR_SAME_AS = [
+  "https://github.com/Youssef-elmohamadi",
+  "https://linkedin.com/in/el-mohamadi",
+  "https://twitter.com/elmohamadidev",
+];
+
+function buildAuthorSchema(baseUrl: string, locale: string) {
+  const isAr = locale === "ar";
+  return {
+    "@type": "Person",
+    name: isAr ? "يوسف المحمدي" : "Youssef Elmohamadi",
+    jobTitle: isAr ? "مهندس برمجيات ومطور Full-Stack" : "Full-Stack Software Engineer",
+    url: `${baseUrl}/${locale}`,
+    sameAs: AUTHOR_SAME_AS,
+  };
+}
+
 export function generateWebsiteSchema(locale: string = "en") {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || SITE_CONFIG.url).replace(/\/+$/, "");
   const isAr = locale === "ar";
@@ -12,13 +29,9 @@ export function generateWebsiteSchema(locale: string = "en") {
     url: `${baseUrl}/${locale}`,
     inLanguage: locale,
     description: isAr
-      ? "الموقع الشخصي للمهندس يوسف المحمدي، مطور Fullstack وواجهات أمامية. استعرض المشاريع البرمجية، المقالات التقنية، والكورسات التفاعلية."
+      ? "الموقع الشخصي للمهندس يوسف المحمدي، مهندس برمجيات ومطور Full-Stack وخريج علوم حاسب. استعرض المشاريع البرمجية، المقالات التقنية، والكورسات التفاعلية."
       : SITE_CONFIG.description,
-    author: {
-      "@type": "Person",
-      name: isAr ? "يوسف المحمدي" : "Youssef Elmohamadi",
-      url: `${baseUrl}/${locale}`,
-    },
+    author: buildAuthorSchema(baseUrl, locale),
   };
 }
 
@@ -55,17 +68,13 @@ export function generateArticleSchema({
     image: image,
     datePublished: datePublished,
     dateModified: dateModified || datePublished,
-    author: {
-      "@type": "Person",
-      name: isAr ? "يوسف المحمدي" : "Youssef Elmohamadi",
-      url: `${baseUrl}/${locale}`,
-    },
+    author: buildAuthorSchema(baseUrl, locale),
     publisher: {
       "@type": "Organization",
       name: isAr ? "يوسف المحمدي | The Forge" : SITE_CONFIG.name,
       logo: {
         "@type": "ImageObject",
-        url: `${baseUrl}/logo/dark-logo.webp`,
+        url: `${baseUrl}/seo/favicon.png`,
       },
     },
   };
@@ -98,12 +107,8 @@ export function generateCourseSchema({
     description: description,
     inLanguage: locale,
     educationalLevel: level,
-    provider: {
-      "@type": "Person",
-      name: isAr ? "يوسف المحمدي" : "Youssef Elmohamadi",
-      url: `${baseUrl}/${locale}`,
-    },
-    image: image || `${baseUrl}/seo/home-preview.jpg`,
+    provider: buildAuthorSchema(baseUrl, locale),
+    image: image || `${baseUrl}/seo/og-cover.png`,
     url: `${baseUrl}/${locale}/courses/${courseSlug}`,
     hasCourseInstance: {
       "@type": "CourseInstance",
@@ -164,19 +169,15 @@ export function generateLectureSchema({
       datePublished: datePublished,
       dateModified: datePublished,
     }),
-    image: image || `${baseUrl}/seo/home-preview.jpg`,
+    image: image || `${baseUrl}/seo/og-cover.png`,
     ...(typeof wordCount === "number" && { wordCount }),
-    author: {
-      "@type": "Person",
-      name: isAr ? "يوسف المحمدي" : "Youssef Elmohamadi",
-      url: `${baseUrl}/${locale}`,
-    },
+    author: buildAuthorSchema(baseUrl, locale),
     publisher: {
       "@type": "Organization",
       name: isAr ? "يوسف المحمدي | The Forge" : SITE_CONFIG.name,
       logo: {
         "@type": "ImageObject",
-        url: `${baseUrl}/logo/dark-logo.webp`,
+        url: `${baseUrl}/seo/favicon.png`,
       },
     },
   };

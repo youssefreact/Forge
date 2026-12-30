@@ -33,7 +33,7 @@
   "home": {
     "hero": {
       "greeting": "Hi, I'm <highlight>{name}</highlight>",
-      "fallbackDescription": "Frontend Developer (React, Next.js) | Computer Science Student. Welcome to my digital forge, where ideas are crafted into reality.",
+      "fallbackDescription": "Full-Stack Software Engineer (React, Next.js, .NET, Laravel) | Computer Science Graduate. Welcome to my digital forge, where ideas are crafted into reality.",
       "viewProjects": "View Projects",
       "downloadCv": "Download CV",
       "hireMe": "Hire Me",
@@ -61,7 +61,7 @@
     },
     "featuredBlogs": {
       "title": "Latest Blog Posts",
-      "subtitle": "Writing on web engineering, frontend frameworks, and the art of crafting web products.",
+      "subtitle": "Writing on web engineering, modern full-stack frameworks, and the art of crafting web products.",
       "readTime": "{minutes, plural, one {# min read} other {# min read}}",
       "viewAll": "View All Posts"
     },
@@ -251,7 +251,7 @@
   },
   "blog": {
     "title": "Blog Posts",
-    "subtitle": "Writing on web engineering, frontend frameworks, and software architectures.",
+    "subtitle": "Writing on web engineering, modern full-stack frameworks, and software architectures.",
     "allCategories": "All Categories",
     "noArticles": "No articles found to display.",
     "readTime": "{minutes, plural, one {# min read} other {# min read}}",

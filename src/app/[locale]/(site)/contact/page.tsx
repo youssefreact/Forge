@@ -16,11 +16,11 @@ export async function generateMetadata({ params }: ContactPageProps): Promise<Me
 
   const contactPageTitle = isAr
     ? "تواصل معي | يوسف المحمدي | The Forge"
-    : "Contact | Youssef Elmohamadi | Frontend Developer | The Forge";
+    : "Contact | Youssef Elmohamadi | Full-Stack Software Engineer | The Forge";
   const contactPageDescription = isAr
-    ? "تواصل مع يوسف المحمدي لبحث فرص التعاون، المشاريع البرمجية، أو الاستشارات التقنية. لنبني شيئاً رائعاً معاً!"
-    : "Get in touch with Youssef Elmohamadi for collaborations, projects, or inquiries. Let's build something great together!";
-  const contactPageImage = `${SITE_CONFIG.url}/youssef.png`;
+    ? "تواصل مع يوسف المحمدي لبحث فرص العمل، التعاون، المشاريع البرمجية، أو الاستشارات التقنية. لنبني شيئاً رائعاً معاً!"
+    : "Get in touch with Youssef Elmohamadi for full-stack development, collaborations, projects, or technical inquiries. Let's build something great together!";
+  const contactPageImage = SITE_CONFIG.ogImage;
 
   return generateSEO({
     title: contactPageTitle,
@@ -33,9 +33,12 @@ export async function generateMetadata({ params }: ContactPageProps): Promise<Me
       ? [
           "يوسف المحمدي",
           "تواصل معي",
-          "مطور واجهات أمامية",
+          "مهندس برمجيات",
+          "مطور Full-Stack",
           "React",
           "Next.js",
+          ".NET",
+          "Laravel",
           "تعاون برمجي",
           "فريلانس",
           "بورتفوليو",
@@ -43,9 +46,12 @@ export async function generateMetadata({ params }: ContactPageProps): Promise<Me
       : [
           "Youssef Elmohamadi",
           "contact",
-          "frontend developer",
+          "Full-Stack Developer",
+          "Software Engineer",
           "React",
           "Next.js",
+          ".NET",
+          "Laravel",
           "collaboration",
           "freelance",
           "portfolio",

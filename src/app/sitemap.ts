@@ -36,6 +36,7 @@ const STATIC_ROUTES: { path: string; changeFrequency: ChangeFreq; priority: numb
   { path: "/courses", changeFrequency: "weekly", priority: 0.6 },
   { path: "/projects", changeFrequency: "monthly", priority: 0.7 },
   { path: "/contact", changeFrequency: "monthly", priority: 0.6 },
+  { path: "/privacy", changeFrequency: "monthly", priority: 0.3 },
 ];
 
 /** The site content was last changed on this date; used for pages with no own timestamp. */

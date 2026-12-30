@@ -24,7 +24,7 @@ export function generateSEO({
   title,
   description = SITE_CONFIG.description,
   image = SITE_CONFIG.ogImage,
-  icons = "/logo/dark-logo.webp",
+  icons = "/seo/favicon.png",
   noIndex = false,
   locale = "en",
   asPath = "",
