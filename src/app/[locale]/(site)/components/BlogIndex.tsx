@@ -173,11 +173,11 @@ const TableOfContents = ({ content, lang = "en" }: TableOfContentsProps) => {
       <motion.aside
         initial={{ opacity: 0, x: isRtl ? 50 : -50 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`hidden lg:block fixed top-32 w-72 max-h-[70vh] overflow-y-auto custom-scrollbar ${
+        className={`hidden lg:flex lg:flex-col fixed top-24 bottom-6 w-72 ${
           isRtl ? "right-8" : "left-8"
         }`}
       >
-        <div className="bg-white/80 dark:bg-gray-900 /80 p-6 rounded-2xl border border-gray-200 dark:border-gray-800 backdrop-blur-md shadow-sm dark:shadow-none">
+        <div className="min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-white/80 dark:bg-gray-900/80 p-6 rounded-2xl border border-gray-200 dark:border-gray-800 backdrop-blur-md shadow-sm dark:shadow-none">
           <h2
             className={`text-xs font-bold uppercase tracking-wider mb-6 text-primary flex items-center gap-2 ${
               isRtl ? "flex-row-reverse" : "flex-row"
@@ -198,7 +198,7 @@ const TableOfContents = ({ content, lang = "en" }: TableOfContentsProps) => {
                     isRtl ? "text-right pr-4" : "text-left pl-4"
                   } ${
                     activeId === h.id.toString()
-                      ? "text-primary font-semibold scale-105 origin-left"
+                      ? `text-primary font-semibold scale-105 ${isRtl ? "origin-right" : "origin-left"}`
                       : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 text-xs font-medium"
                   }`}
                 >
@@ -218,11 +218,13 @@ const TableOfContents = ({ content, lang = "en" }: TableOfContentsProps) => {
             ))}
           </ul>
         </div>
-        <AdSlot
-          slot={AD_SLOTS.articleSidebar}
-          format="rectangle"
-          className="mt-6 hidden lg:block"
-        />
+        <div className="shrink-0 w-full overflow-hidden">
+          <AdSlot
+            slot={AD_SLOTS.articleSidebar}
+            format="rectangle"
+            className="mt-6 hidden lg:block"
+          />
+        </div>
       </motion.aside>
     </>
   );
