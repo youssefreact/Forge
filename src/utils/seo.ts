@@ -4,8 +4,10 @@ import type { Metadata } from "next";
 
 export interface SEOProps {
   title: string;
+  exactTitle?: boolean;
   description?: string;
   image?: string;
+  imageAlt?: string;
   icons?: string;
   noIndex?: boolean;
   locale?: string; // "en" | "ar"
@@ -22,8 +24,10 @@ export interface SEOProps {
 
 export function generateSEO({
   title,
+  exactTitle = false,
   description = SITE_CONFIG.description,
   image = SITE_CONFIG.ogImage,
+  imageAlt,
   icons = "/seo/favicon.png",
   noIndex = false,
   locale = "en",
@@ -67,15 +71,19 @@ export function generateSEO({
   const siteName = isAr ? "يوسف المحمدي | The Forge" : SITE_CONFIG.name;
   const ogLocale = isAr ? "ar_AR" : "en_US";
   const alternateOgLocale = isAr ? ["en_US"] : ["ar_AR"];
+  const shouldNoIndex = noIndex || process.env.VERCEL_ENV === "preview";
+  const resolvedAlt = imageAlt || title;
 
   return {
     metadataBase: new URL(baseUrl),
-    title: {
-      default: title,
-      template: `%s | ${siteName}`,
-    },
+    title: exactTitle
+      ? { absolute: title }
+      : {
+          default: title,
+          template: `%s | ${siteName}`,
+        },
     description,
-    keywords: keywords.join(", "),
+    ...(keywords.length > 0 ? { keywords: keywords.join(", ") } : {}),
     alternates: {
       canonical: canonicalUrl,
       languages: {
@@ -85,11 +93,11 @@ export function generateSEO({
       },
     },
     robots: {
-      index: !noIndex,
-      follow: !noIndex,
+      index: !shouldNoIndex,
+      follow: !shouldNoIndex,
       googleBot: {
-        index: !noIndex,
-        follow: !noIndex,
+        index: !shouldNoIndex,
+        follow: !shouldNoIndex,
         "max-video-preview": -1,
         "max-image-preview": "large",
         "max-snippet": -1,
@@ -105,7 +113,7 @@ export function generateSEO({
           url: image,
           width: 1200,
           height: 630,
-          alt: title,
+          alt: resolvedAlt,
         },
       ],
       locale: ogLocale,

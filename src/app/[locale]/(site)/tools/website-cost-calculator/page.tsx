@@ -1,11 +1,12 @@
 import React from "react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/routing";
 import { generateSEO } from "@/utils/seo";
 import { SITE_CONFIG } from "@/lib/constants";
 import JsonLd from "../../components/JsonLd";
 import EstimatorClient from "@/components/estimator/EstimatorClient";
-import EstimatorFaq from "@/components/estimator/EstimatorFaq";
+import EstimatorSeoContent from "@/components/estimator/EstimatorSeoContent";
 import type { EstimatorCatalog } from "@/types/estimator";
 
 interface EstimatorPageProps {
@@ -32,7 +33,7 @@ async function fetchInitialCatalog(locale: string): Promise<EstimatorCatalog | n
           Accept: "application/json",
           "Accept-Language": lang,
         },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(4000),
         next: { revalidate: 300 },
       }
     );
@@ -40,7 +41,7 @@ async function fetchInitialCatalog(locale: string): Promise<EstimatorCatalog | n
     const data = await res.json();
     if (
       !data ||
-      data.version !== "local-v3" ||
+      typeof data.revision !== "string" ||
       !Array.isArray(data.markets) ||
       !Array.isArray(data.bases)
     ) {
@@ -59,28 +60,37 @@ export async function generateMetadata({
   const isAr = locale === "ar";
   const t = await getTranslations({ locale, namespace: "estimator" });
 
+  const ogImage = isAr
+    ? SITE_CONFIG.calculatorOgImageAr
+    : SITE_CONFIG.calculatorOgImageEn;
+
+  const ogAlt = isAr
+    ? "حاسبة تكلفة إنشاء موقع إلكتروني ومتجر أونلاين – يوسف المحمدي"
+    : "Website Cost Calculator – Itemized Estimate by Youssef Elmohamadi";
+
   return generateSEO({
     title: t("seoTitle"),
+    exactTitle: true,
     description: t("seoDescription"),
-    image: SITE_CONFIG.ogImage,
+    image: ogImage,
+    imageAlt: ogAlt,
     type: "website",
     locale,
     asPath: "/tools/website-cost-calculator",
     keywords: isAr
       ? [
-          "حاسبة تكلفة المواقع",
+          "حاسبة تكلفة إنشاء موقع إلكتروني",
+          "تكلفة إنشاء متجر إلكتروني",
           "كم يكلف تصميم موقع",
-          "تكلفة متجر إلكتروني",
-          "تطوير مواقع مخصصة",
+          "تطوير مواقع وشركات",
           "يوسف المحمدي",
-          "The Forge",
         ]
       : [
           "website cost calculator",
-          "custom web development estimate",
-          "ecommerce website cost",
+          "online store cost estimate",
+          "business website pricing",
+          "custom web development",
           "Youssef Elmohamadi",
-          "The Forge",
         ],
   });
 }
@@ -90,6 +100,7 @@ export default async function WebsiteCostCalculatorPage({
 }: EstimatorPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const isAr = locale === "ar";
 
   const [t, initialCatalog] = await Promise.all([
     getTranslations({ locale, namespace: "estimator" }),
@@ -98,50 +109,100 @@ export default async function WebsiteCostCalculatorPage({
 
   const faqItems = (t.raw("faq") as Array<{ q: string; a: string }>) || [];
   const baseUrl = SITE_CONFIG.url.replace(/\/+$/, "");
+  const pageUrl = `${baseUrl}/${locale}/tools/website-cost-calculator`;
+  const homeUrl = `${baseUrl}/${locale}`;
+  const ogImage = isAr
+    ? SITE_CONFIG.calculatorOgImageAr
+    : SITE_CONFIG.calculatorOgImageEn;
 
-  const jsonLd = [
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
-      name: t("title"),
-      description: t("seoDescription"),
-      url: `${baseUrl}/${locale}/tools/website-cost-calculator`,
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "Any",
-      inLanguage: locale,
-      author: {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
         "@type": "Person",
-        name: locale === "ar" ? "يوسف المحمدي" : "Youssef Elmohamadi",
-        url: `${baseUrl}/${locale}`,
+        "@id": `${baseUrl}/#person`,
+        name: isAr ? SITE_CONFIG.authorNameAr : SITE_CONFIG.authorNameEn,
+        jobTitle: isAr
+          ? "مهندس برمجيات ومطور Full-Stack"
+          : "Full-Stack Software Engineer",
+        url: homeUrl,
+        sameAs: [
+          "https://github.com/Youssef-elmohamadi",
+          "https://linkedin.com/in/el-mohamadi",
+          "https://twitter.com/elmohamadidev",
+        ],
       },
-    },
-    ...(faqItems.length > 0
-      ? [
+      {
+        "@type": "WebSite",
+        "@id": `${homeUrl}#website`,
+        url: homeUrl,
+        name: isAr ? "يوسف المحمدي | The Forge" : SITE_CONFIG.name,
+        inLanguage: locale,
+        publisher: { "@id": `${baseUrl}/#person` },
+      },
+      {
+        "@type": "WebPage",
+        "@id": `${pageUrl}#webpage`,
+        url: pageUrl,
+        name: t("title"),
+        description: t("seoDescription"),
+        inLanguage: locale,
+        isPartOf: { "@id": `${homeUrl}#website` },
+        author: { "@id": `${baseUrl}/#person` },
+        about: { "@id": `${baseUrl}/#person` },
+        primaryImageOfPage: {
+          "@type": "ImageObject",
+          url: ogImage,
+          width: 1200,
+          height: 630,
+        },
+        breadcrumb: { "@id": `${pageUrl}#breadcrumb` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${pageUrl}#breadcrumb`,
+        itemListElement: [
           {
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: faqItems.map((item) => ({
-              "@type": "Question",
-              name: item.q,
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: item.a,
-              },
-            })),
+            "@type": "ListItem",
+            position: 1,
+            name: t("breadcrumbHome"),
+            item: homeUrl,
           },
-        ]
-      : []),
-  ];
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: t("breadcrumbCurrent"),
+            item: pageUrl,
+          },
+        ],
+      },
+    ],
+  };
 
   return (
-    <div className="min-h-screen pt-16 sm:pt-12 pb-12 px-4 sm:px-6 lg:px-8 max-w-[1360px] mx-auto">
+    <div className="min-h-screen pt-16 sm:pt-12 pb-16 px-4 sm:px-6 lg:px-8 max-w-[1360px] mx-auto">
       <JsonLd data={jsonLd} />
 
-      {/* Compact, Actionable Page Header */}
-      <header className="no-print mb-7 sm:mb-9 max-w-3xl space-y-2.5">
-        <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-          {t("badge")}
-        </span>
+      {/* Visible Breadcrumb Trail matching BreadcrumbList JSON-LD */}
+      <nav
+        aria-label={isAr ? "مسار التنقل" : "Breadcrumb"}
+        className="no-print mb-4 text-xs text-slate-500 dark:text-slate-400"
+      >
+        <ol className="flex flex-wrap items-center gap-1.5">
+          <li>
+            <Link href="/" className="hover:text-primary transition-colors">
+              {t("breadcrumbHome")}
+            </Link>
+          </li>
+          <li aria-hidden="true">{isAr ? "←" : "→"}</li>
+          <li aria-current="page" className="font-semibold text-gray-800 dark:text-gray-200">
+            {t("breadcrumbCurrent")}
+          </li>
+        </ol>
+      </nav>
+
+      {/* Clean First-Person Page Header (rendered immediately in initial HTML) */}
+      <header className="no-print mb-7 sm:mb-8 max-w-3xl space-y-2.5">
         <h1 className="text-2xl sm:text-4xl font-heading font-extrabold tracking-tight text-gray-900 dark:text-white leading-tight">
           {t("title")}
         </h1>
@@ -152,7 +213,12 @@ export default async function WebsiteCostCalculatorPage({
 
       <EstimatorClient initialCatalog={initialCatalog} />
 
-      <EstimatorFaq />
+      {/* Server-rendered Educational Guide, Comparison Table, Internal Links & Practical FAQ */}
+      <EstimatorSeoContent
+        locale={locale}
+        faqTitle={t("faqTitle")}
+        faqItems={faqItems}
+      />
     </div>
   );
 }

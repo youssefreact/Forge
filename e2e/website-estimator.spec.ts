@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-test.describe("Website Cost Calculator (local-v3)", () => {
-  test("Arabic RTL EG store computes EGP 22,500 and EG store + shipping + bilingual returns hybrid 27,428 EGP", async ({
+test.describe("Website Cost Calculator (Personal Branded Estimate & SEO)", () => {
+  test("Arabic RTL EG store + shipping + bilingual shows itemized 27,428 EGP with zero research leakage", async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -13,59 +13,47 @@ test.describe("Website Cost Calculator (local-v3)", () => {
       waitUntil: "networkidle",
     });
 
-    await expect(page.locator("h1")).toContainText("موقعك هيكلّف كام؟");
+    await expect(page.locator("h1")).toHaveText("حاسبة تكلفة إنشاء موقع إلكتروني");
 
     await page.locator("#estimator-market").selectOption("EG");
-    await page.getByRole("button", { name: /متجر إلكتروني/ }).click();
-    await page.getByLabel(/راجعت السوق ونوع المشروع/).check();
-    await page.getByRole("button", { name: "اعرض مرجع الأسعار" }).first().click();
-
-    await expect(page.locator(".estimator-print-sheet")).toContainText("22,500", {
-      timeout: 15000,
-    });
-    await expect(page.locator(".estimator-print-sheet")).toContainText("EGP");
-
-    // Add shipping + bilingual -> hybrid (headline ~27,400, range 22,500–32,357, exact 27,428 in breakdown)
+    await page.getByRole("button", { name: /^متجر إلكتروني/ }).click();
     await page.getByLabel(/ربط شركة شحن واحدة/).check();
     await page.getByLabel(/لغة ثانية/).check();
-    await page.getByRole("button", { name: "تحديث المرجع" }).first().click();
+    await page.getByRole("button", { name: "احسب تكلفة مشروعي" }).click();
 
-    await expect(page.locator(".estimator-print-sheet")).toContainText("27,400", {
-      timeout: 15000,
-    });
-    await expect(page.locator(".estimator-print-sheet")).toContainText("32,357");
-    await page.getByRole("button", { name: /كيف حسبناها؟/ }).first().click();
-    await expect(page.locator(".estimator-print-sheet")).toContainText("27,428");
+    const sheet = page.locator(".estimator-print-sheet");
+    await expect(sheet).toContainText("27,428", { timeout: 15000 });
+    await expect(sheet).toContainText("22,500");
+    await expect(sheet).toContainText("1,071");
+    await expect(sheet).toContainText("3,857");
+    await expect(sheet).toContainText("✓ مشمولة");
+    await expect(sheet).toContainText("+20 10 9833 7262");
+
+    const html = await page.content();
+    expect(html.toLowerCase()).not.toContain("local-v3");
+    expect(html.toLowerCase()).not.toContain("clutch.co");
 
     expect(consoleErrors).toEqual([]);
   });
 
-  test("English LTR India store is computable in INR and Portal routes to manual_review", async ({
+  test("English LTR consultation works before calculation and portal shows needs_scope without fake prices", async ({
     page,
   }) => {
     await page.goto("/en/tools/website-cost-calculator", {
       waitUntil: "networkidle",
     });
 
-    await expect(page.locator("h1")).toContainText("What will your website cost?");
+    await expect(page.locator("h1")).toHaveText("Website Cost Calculator");
 
-    await page.locator("#estimator-market").selectOption("IN");
-    await page.getByRole("button", { name: /Online Store/ }).click();
-    await page.getByLabel(/I reviewed the selected market/).check();
-    await page.getByRole("button", { name: "View Price Reference" }).first().click();
+    await page.getByRole("button", { name: "Request a consultation" }).first().click();
+    await expect(page.getByText("Let's Discuss Your Idea")).toBeVisible();
 
-    await expect(page.locator(".estimator-print-sheet")).toContainText("33,799", {
+    await page.getByRole("button", { name: /Customer Portal/ }).click();
+    await page.getByRole("button", { name: "Calculate my project cost" }).click();
+
+    const sheet = page.locator(".estimator-print-sheet");
+    await expect(sheet).toContainText("Let's review your project scope before pricing", {
       timeout: 15000,
     });
-    await expect(page.locator(".estimator-print-sheet")).toContainText("INR");
-
-    // Switch to Portal -> manual_review with zero monetary figures
-    await page.getByRole("button", { name: /Customer Portal/ }).click();
-    await page.getByRole("button", { name: "Refresh Reference" }).first().click();
-
-    await expect(page.locator(".estimator-print-sheet")).toContainText(
-      "This project needs a technical review",
-      { timeout: 15000 }
-    );
   });
 });

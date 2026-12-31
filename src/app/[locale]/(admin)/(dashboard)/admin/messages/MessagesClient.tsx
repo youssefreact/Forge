@@ -25,6 +25,7 @@ type ContactMessage = {
   name: string;
   email: string;
   message: string;
+  contact_intent?: "quote" | "consultation" | "general";
   locale?: string;
   is_read: boolean;
   created_at: string;
@@ -263,11 +264,23 @@ export default function MessagesClient({
                     {msg.email}
                   </td>
 
-                  {/* Message preview */}
-                  <td className="px-4 sm:px-6 py-4 text-gray-600 dark:text-gray-400 max-w-[200px]">
-                    <span className="block truncate">
-                      {msg.message}
-                    </span>
+                  {/* Message preview + Intent badge */}
+                  <td className="px-4 sm:px-6 py-4 text-gray-600 dark:text-gray-400 max-w-[240px]">
+                    <div className="flex items-center gap-1.5">
+                      {(msg.contact_intent === "quote" ||
+                        msg.message?.startsWith("[Quote Request]")) && (
+                        <span className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+                          {isAr ? "عرض سعر" : "Quote"}
+                        </span>
+                      )}
+                      {(msg.contact_intent === "consultation" ||
+                        msg.message?.startsWith("[Consultation Request]")) && (
+                        <span className="shrink-0 rounded-full bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-600 dark:text-purple-300">
+                          {isAr ? "استشارة" : "Consultation"}
+                        </span>
+                      )}
+                      <span className="block truncate">{msg.message}</span>
+                    </div>
                   </td>
 
                   {/* Date */}

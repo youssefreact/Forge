@@ -166,16 +166,24 @@ export default function Hero({ profile, socialLinks = [] }: HeroProps) {
 
             {/* CTA Buttons */}
             <motion.div
-              className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto justify-center lg:justify-start"
+              className="flex flex-col sm:flex-row flex-wrap gap-3.5 w-full sm:w-auto justify-center lg:justify-start"
               {...fadeInUp}
               transition={{ delay: 0.7 }}
             >
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                 <Link
                   href="/projects"
-                  className="bg-primary font-medium tracking-wide text-center inline-block w-full sm:w-auto text-white px-8 py-3 rounded-lg hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20 dark:shadow-primary/10"
+                  className="bg-primary font-medium tracking-wide text-center inline-block w-full sm:w-auto text-white px-7 py-3 rounded-lg hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20 dark:shadow-primary/10"
                 >
                   {t("viewProjects")}
+                </Link>
+              </motion.div>
+              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                <Link
+                  href="/tools/website-cost-calculator"
+                  className="inline-block font-medium tracking-wide text-center w-full sm:w-auto border border-primary/35 bg-primary/10 text-primary px-7 py-3 rounded-lg hover:bg-primary/15 transition-colors"
+                >
+                  {locale === "ar" ? "احسب تكلفة موقعك" : "Estimate your website cost"}
                 </Link>
               </motion.div>
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
@@ -184,14 +192,14 @@ export default function Hero({ profile, socialLinks = [] }: HeroProps) {
                     href={profile.cv_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-block font-medium tracking-wide text-center w-full sm:w-auto border border-gray-300 dark:border-gray-700 bg-transparent text-gray-700 dark:text-white px-8 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
+                    className="inline-block font-medium tracking-wide text-center w-full sm:w-auto border border-gray-300 dark:border-gray-700 bg-transparent text-gray-700 dark:text-white px-7 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
                   >
                     {t("downloadCv")}
                   </a>
                 ) : (
                   <Link
                     href="/contact"
-                    className="inline-block font-medium tracking-wide text-center w-full sm:w-auto border border-gray-300 dark:border-gray-700 bg-transparent text-gray-700 dark:text-white px-8 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
+                    className="inline-block font-medium tracking-wide text-center w-full sm:w-auto border border-gray-300 dark:border-gray-700 bg-transparent text-gray-700 dark:text-white px-7 py-3 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
                   >
                     {t("hireMe")}
                   </Link>

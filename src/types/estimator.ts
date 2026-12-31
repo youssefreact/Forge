@@ -6,34 +6,7 @@ export type PackageChoice = "custom" | "ready_made";
 
 export type StoreBuild = "any" | "platform" | "bespoke";
 
-export type EstimateBasis =
-  | "category"
-  | "documented_subset"
-  | "hybrid"
-  | "limited_sample"
-  | "general_context"
-  | "manual_review";
-
-export type EstimateInterval = "middle_half" | "inclusion_scenarios" | "none";
-
-export type PriceTag = "published" | "estimated" | "context" | null;
-
-export type FeeBasis = "local" | "ratio" | "effort" | "included";
-
-export interface OfferSource {
-  id: string;
-  url: string;
-  storeBuild: string | null;
-}
-
-export interface FeeBreakdownItem {
-  id: string;
-  amount: number;
-  basis: FeeBasis;
-  sources: number;
-  unknownCount: number;
-  sampleN: number;
-}
+export type ContactIntent = "quote" | "consultation";
 
 export interface EstimatorMarket {
   code: string;
@@ -41,12 +14,6 @@ export interface EstimatorMarket {
   nameAr: string;
   nameEn: string;
   currency: string;
-  computable: boolean;
-  offerCounts: {
-    landing: number;
-    company: number;
-    store: number;
-  };
 }
 
 export interface EstimatorBase {
@@ -84,8 +51,7 @@ export interface EstimatorQuestion {
 }
 
 export interface EstimatorCatalog {
-  version: string;
-  snapshot: string;
+  revision: string;
   locale: EstimatorLocale;
   aiAvailable: boolean;
   markets: EstimatorMarket[];
@@ -95,17 +61,6 @@ export interface EstimatorCatalog {
   exceptions: EstimatorExceptionOption[];
   questions: Record<string, EstimatorQuestion>;
   exclusions: string[];
-  methodology: {
-    unit: string;
-    population: string;
-    documentedMeaning: string;
-    snapshot: string;
-  };
-  assumptions: {
-    contentByClient: boolean;
-    aiImpactOnPrice: boolean;
-    marketScope: string;
-  };
 }
 
 export interface ReasonExplanation {
@@ -127,7 +82,7 @@ export type AnalyzeResponse =
   | {
       status: "draft";
       requestId: string;
-      version: string;
+      revision: string;
       draftToken: string;
       draft: AnalyzeDraft;
     }
@@ -138,80 +93,40 @@ export type AnalyzeResponse =
       message: string;
     };
 
-export interface LocalV3EstimatedResult {
-  status: "estimated";
-  basis: "category" | "documented_subset" | "hybrid" | "limited_sample" | "general_context";
-  priceTag: "published" | "estimated" | "context";
-  version: string;
-  snapshot: string;
-  requestId: string;
-  market: string;
-  marketName: string;
-  currency: string;
-  type: string;
-  storeBuild: StoreBuild;
-  packageChoice: PackageChoice;
-  included: string[];
-  items: string[];
-  sampleN: number;
-  matchedN: number;
-  baseMean: number;
-  unpricedBuild: boolean;
-  estimate: number;
-  median: number | null;
-  interval: EstimateInterval;
-  low: number | null;
-  high: number | null;
-  unknown: Record<string, number>;
-  feeBreakdown: FeeBreakdownItem[];
-  sources: OfferSource[];
-  methodology: {
-    unit: string;
-    population: string;
-    documentedMeaning: string;
-    snapshot: string;
-  };
-  exclusions: string[];
-  disclaimer: string;
+export interface EstimateLineItem {
+  code: string;
+  state: "priced" | "included";
+  amount: number;
 }
 
-export interface ManualReviewResult {
-  status: "manual_review";
-  basis: "manual_review";
-  priceTag: null;
-  version: string;
-  snapshot: string;
+export interface ClientEstimatedResult {
+  status: "estimated";
+  revision: string;
   requestId: string;
   market: string;
   marketName: string;
-  currency: string | null;
+  type: "landing" | "company" | "store";
+  storeBuild: StoreBuild;
+  selected: string[];
+  currency: string;
+  total: number;
+  lines: EstimateLineItem[];
+  reasonCodes: string[];
+}
+
+export interface ClientNeedsScopeResult {
+  status: "needs_scope";
+  revision: string;
+  requestId: string;
+  market: string;
+  marketName: string;
   type: string | null;
   storeBuild: StoreBuild;
-  packageChoice: PackageChoice;
-  included: string[];
-  items: string[];
-  sampleN: null;
-  matchedN: null;
-  baseMean: null;
-  unpricedBuild: boolean;
-  estimate: null;
-  median: null;
-  interval: "none";
-  low: null;
-  high: null;
-  unknown: Record<string, number>;
-  feeBreakdown: FeeBreakdownItem[];
-  sources: OfferSource[];
-  reasons: string[];
+  selected: string[];
+  currency: null;
+  total: null;
+  lines: [];
   reasonCodes: string[];
-  exclusions: string[];
-  methodology: {
-    unit: string;
-    population: string;
-    documentedMeaning: string;
-    snapshot: string;
-  };
-  disclaimer: string;
 }
 
-export type EstimateResponse = LocalV3EstimatedResult | ManualReviewResult;
+export type EstimateResponse = ClientEstimatedResult | ClientNeedsScopeResult;

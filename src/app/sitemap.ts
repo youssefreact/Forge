@@ -41,7 +41,7 @@ const STATIC_ROUTES: { path: string; changeFrequency: ChangeFreq; priority: numb
 ];
 
 /** The site content was last changed on this date; used for pages with no own timestamp. */
-const SITE_UPDATED = new Date("2026-12-12T00:00:00.000Z");
+const SITE_UPDATED = new Date("2026-12-31T00:00:00.000Z");
 
 function toDate(value?: string | null): Date | undefined {
   if (!value) return undefined;

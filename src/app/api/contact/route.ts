@@ -2,8 +2,13 @@ export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "https://khaled67.alwaysdata.net";
+function getApiBase(): string {
+  return (
+    process.env.ESTIMATOR_API_BASE_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "https://khaled67.alwaysdata.net"
+  ).replace(/\/+$/, "");
+}
 
 export async function POST(req: Request) {
   try {
@@ -12,7 +17,7 @@ export async function POST(req: Request) {
       req.headers.get("accept-language") || body.locale || body.lang || "en";
 
     const res = await fetch(
-      `${API_BASE}/api/contact?lang=${encodeURIComponent(reqLang)}`,
+      `${getApiBase()}/api/contact?lang=${encodeURIComponent(reqLang)}`,
       {
         method: "POST",
         headers: {

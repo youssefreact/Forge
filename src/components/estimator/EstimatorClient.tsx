@@ -12,16 +12,15 @@ import {
   ChevronDownIcon,
   GlobeAltIcon,
   ShieldCheckIcon,
-  PaperAirplaneIcon,
-  PrinterIcon,
   XMarkIcon,
   ArrowDownIcon,
-  ExclamationTriangleIcon,
+  ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
-import EstimateResultPanel, {
-  formatLocalCurrency,
-  roundHeadlineEstimate,
-} from "./EstimateResultPanel";
+import EstimateResultPanel from "./EstimateResultPanel";
+import EstimatorContactPanel, {
+  type ContactScopePayload,
+} from "./EstimatorContactPanel";
+import { trackEstimatorEvent } from "@/utils/estimator-analytics";
 import type {
   AnalyzeDraft,
   AnalyzeResponse,
@@ -45,7 +44,10 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
   const isAr = locale === "ar";
 
   const validInitialCatalog =
-    initialCatalog && initialCatalog.version === "local-v3"
+    initialCatalog &&
+    typeof initialCatalog.revision === "string" &&
+    Array.isArray(initialCatalog.markets) &&
+    Array.isArray(initialCatalog.bases)
       ? initialCatalog
       : null;
 
@@ -63,7 +65,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
         if (active && res.ok) {
           const data: EstimatorCatalog = await res.json();
           if (
-            data?.version === "local-v3" &&
+            typeof data?.revision === "string" &&
             Array.isArray(data?.markets) &&
             Array.isArray(data?.bases)
           ) {
@@ -98,27 +100,76 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
   const [storeBuild, setStoreBuild] = useState<StoreBuild>("any");
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [exceptions, setExceptions] = useState<string[]>(["none"]);
-  const [confirmed, setConfirmed] = useState(false);
   const [typeChangeNotice, setTypeChangeNotice] = useState<string | null>(null);
 
-  // Estimate state
+  // Estimate & consultation state
   const [estimating, setEstimating] = useState(false);
   const [estimateError, setEstimateError] = useState<string | null>(null);
   const [result, setResult] = useState<EstimateResponse | null>(null);
   const [isStale, setIsStale] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
-  const [quoteOpenSignal, setQuoteOpenSignal] = useState(0);
-  const [printSignal, setPrintSignal] = useState(0);
+  const [standaloneConsultationOpen, setStandaloneConsultationOpen] = useState(false);
 
   // Race-condition & loop guards
   const analyzeSeqRef = useRef(0);
   const estimateSeqRef = useRef(0);
   const estimateAbortRef = useRef<AbortController | null>(null);
   const versionReloadAttemptedRef = useRef(false);
+  const calculatorTopRef = useRef<HTMLDivElement | null>(null);
   const detailsSectionRef = useRef<HTMLDivElement | null>(null);
   const resultSectionRef = useRef<HTMLDivElement | null>(null);
+  const consultationSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const openStandaloneConsultation = () => {
+    setStandaloneConsultationOpen(true);
+    trackEstimatorEvent("consultation_open", { locale });
+    setTimeout(() => {
+      consultationSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+  };
+
+  // Listen for non-auto-submitting preset buttons from the guide section below
+  useEffect(() => {
+    const onApplyPreset = (ev: Event) => {
+      const detail = (ev as CustomEvent<{
+        type?: ProjectTypeId;
+        items?: string[];
+        storeBuild?: StoreBuild;
+      }>).detail;
+      if (!detail) return;
+      trackEstimatorEvent("estimator_start", { locale });
+      setEntryMode("manual");
+      setTrack("custom");
+      if (detail.type) {
+        setProjectType(detail.type);
+        setStoreBuild(detail.type === "store" ? detail.storeBuild || "any" : "any");
+      }
+      if (Array.isArray(detail.items)) {
+        setSelectedItems(detail.items);
+      }
+      setExceptions(["none"]);
+      if (result) {
+        setIsStale(true);
+      }
+      setEstimateError(null);
+      detailsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    const onOpenConsultation = () => {
+      openStandaloneConsultation();
+    };
+
+    window.addEventListener("estimator:apply-preset", onApplyPreset);
+    window.addEventListener("estimator:open-consultation", onOpenConsultation);
+    return () => {
+      window.removeEventListener("estimator:apply-preset", onApplyPreset);
+      window.removeEventListener("estimator:open-consultation", onOpenConsultation);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale, result]);
 
   const markDirty = () => {
+    trackEstimatorEvent("estimator_start", { locale });
     // Cancel any in-flight estimate request when scope changes
     if (estimateAbortRef.current) {
       estimateAbortRef.current.abort();
@@ -141,7 +192,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
       if (res.ok) {
         const data: EstimatorCatalog = await res.json();
         if (
-          data?.version === "local-v3" &&
+          typeof data?.revision === "string" &&
           Array.isArray(data?.markets) &&
           Array.isArray(data?.bases)
         ) {
@@ -152,6 +203,10 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
       setReloadingCatalog(false);
     }
   };
+
+  const generalConsultWhatsapp = isAr
+    ? "أهلاً يا يوسف، محتاج استشارة عشان أختار أنسب طريقة لتنفيذ موقعي."
+    : "Hi Youssef, I'd like a consultation to choose the best approach for building my website.";
 
   // Offline / catalog unavailable state
   if (!catalog) {
@@ -170,31 +225,53 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
     }
 
     return (
-      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-[#0c1424]/90 p-6 sm:p-8 text-center space-y-4 max-w-2xl mx-auto">
-        <ExclamationCircleIcon className="h-10 w-10 text-amber-500 mx-auto" />
-        <h2 className="text-xl font-heading font-bold text-gray-900 dark:text-white">
-          {t("offlineTitle")}
-        </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          {t("offlineBody")}
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={handleRetryCatalog}
-            disabled={reloadingCatalog}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-60 cursor-pointer"
-          >
-            <ArrowPathIcon className={`h-4 w-4 ${reloadingCatalog ? "animate-spin" : ""}`} />
-            <span>{t("retryBtn")}</span>
-          </button>
-          <Link
-            href="/contact"
-            className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-5 py-2.5 text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-primary hover:text-primary"
-          >
-            {t("contactDirectBtn")}
-          </Link>
+      <div className="space-y-6 max-w-2xl mx-auto">
+        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-[#0c1424]/90 p-6 sm:p-8 text-center space-y-4">
+          <ExclamationCircleIcon className="h-10 w-10 text-amber-500 mx-auto" />
+          <h2 className="text-xl font-heading font-bold text-gray-900 dark:text-white">
+            {t("offlineTitle")}
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            {t("offlineBody")}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={handleRetryCatalog}
+              disabled={reloadingCatalog}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-60 cursor-pointer"
+            >
+              <ArrowPathIcon className={`h-4 w-4 ${reloadingCatalog ? "animate-spin" : ""}`} />
+              <span>{t("retryBtn")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={openStandaloneConsultation}
+              className="inline-flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-5 py-2.5 text-sm font-semibold text-primary hover:bg-primary/15 cursor-pointer"
+            >
+              <ChatBubbleLeftRightIcon className="h-4 w-4" />
+              <span>{t("ctaConsultation")}</span>
+            </button>
+            <Link
+              href="/contact"
+              className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-5 py-2.5 text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-primary hover:text-primary"
+            >
+              {t("contactDirectBtn")}
+            </Link>
+          </div>
         </div>
+
+        {standaloneConsultationOpen && (
+          <div ref={consultationSectionRef}>
+            <EstimatorContactPanel
+              intent="consultation"
+              scope={null}
+              scopeSummaryText={null}
+              whatsappMessage={generalConsultWhatsapp}
+              onClose={() => setStandaloneConsultationOpen(false)}
+            />
+          </div>
+        )}
       </div>
     );
   }
@@ -340,7 +417,6 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
           catalog.exceptions.some((e) => e.id === r)
         );
         setExceptions(draftExceptions.length > 0 ? draftExceptions : ["none"]);
-        setConfirmed(false);
         markDirty();
         detailsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
@@ -391,13 +467,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
   };
 
   const handleCalculate = async () => {
-    if (!confirmed) {
-      setEstimateError(
-        isAr ? "من فضلك فعّل مربع التأكيد بعد مراجعة النطاق." : "Please confirm your scope before calculating."
-      );
-      return;
-    }
-
+    trackEstimatorEvent("estimator_start", { locale });
     const seq = ++estimateSeqRef.current;
     if (estimateAbortRef.current) {
       estimateAbortRef.current.abort();
@@ -420,7 +490,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
           "Accept-Language": locale,
         },
         body: JSON.stringify({
-          version: catalog.version,
+          revision: catalog.revision,
           locale,
           market,
           packageChoice,
@@ -436,8 +506,14 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
       const data = await res.json();
       if (seq !== estimateSeqRef.current) return;
 
-      if (res.status === 409 && (data.code === "version_mismatch" || data.code === "draft_token_invalid")) {
+      if (
+        res.status === 409 &&
+        (data.code === "revision_mismatch" ||
+          data.code === "version_mismatch" ||
+          data.code === "draft_token_invalid")
+      ) {
         setEstimateError(data.message);
+        // Only clear draftToken if tampered/expired; NEVER drop a valid signed review token on revision updates
         if (data.code === "draft_token_invalid") {
           setDraftToken(null);
         }
@@ -445,7 +521,6 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
           versionReloadAttemptedRef.current = true;
           await handleRetryCatalog();
         }
-        setConfirmed(false);
         return;
       }
       versionReloadAttemptedRef.current = false;
@@ -462,10 +537,16 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
 
       setResult(data as EstimateResponse);
       setIsStale(false);
+      setStandaloneConsultationOpen(false);
+      trackEstimatorEvent("estimate_completed", {
+        locale,
+        dedupeKey: (data as EstimateResponse).requestId,
+      });
       setTimeout(() => {
         resultSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 60);
-    } catch {
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") return;
       if (seq !== estimateSeqRef.current) return;
       setEstimateError(
         isAr ? "تعذر الاتصال بالسيرفر لحساب التقدير. جرّب مرة أخرى." : "Network error while calculating estimate. Please retry."
@@ -480,6 +561,10 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
   const handleReset = () => {
     analyzeSeqRef.current++;
     estimateSeqRef.current++;
+    if (estimateAbortRef.current) {
+      estimateAbortRef.current.abort();
+      estimateAbortRef.current = null;
+    }
     setDescription("");
     setConsent(false);
     setAiDraft(null);
@@ -491,11 +576,11 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
     setSelectedItems([]);
     setExceptions(["none"]);
     setTrack("custom");
-    setConfirmed(false);
     setTypeChangeNotice(null);
     setEstimateError(null);
     setResult(null);
     setIsStale(false);
+    setStandaloneConsultationOpen(false);
   };
 
   const groupedFeatures = useMemo(() => {
@@ -520,38 +605,78 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
 
   const effectivePackageChoice: PackageChoice = track === "ready_made" ? "ready_made" : "custom";
 
+  const currentScopePayload: ContactScopePayload = {
+    revision: catalog.revision,
+    market,
+    marketName: selectedMarketObj?.name ?? t("marketOther"),
+    type: projectType,
+    typeName: currentBase?.name,
+    storeBuild: projectType === "store" ? storeBuild : "any",
+    items: selectedItems,
+    exceptions,
+    packageChoice: effectivePackageChoice,
+    draftToken,
+  };
+
+  const currentScopeSummaryText = (() => {
+    const typeText = currentBase?.name ?? (isAr ? "موقع إلكتروني" : "Website");
+    const countryText = selectedMarketObj
+      ? `${selectedMarketObj.name} (${selectedMarketObj.currency})`
+      : t("marketOther");
+    const featNames = selectedItems
+      .map((id) => catalog.features.find((f) => f.id === id)?.name)
+      .filter(Boolean);
+    if (featNames.length === 0) {
+      return `${typeText} — ${countryText}`;
+    }
+    return isAr
+      ? `${typeText} — ${countryText}\nالخصائص المختارة: ${featNames.join("، ")}`
+      : `${typeText} — ${countryText}\nSelected features: ${featNames.join(", ")}`;
+  })();
+
   return (
-    <div className="space-y-8">
-      {/* 3-Step Milestone Bar */}
-      <nav aria-label="Progress" className="no-print">
-        <ol className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium">
-          {[
-            { num: 1, label: t("stepProject") },
-            { num: 2, label: t("stepDetails") },
-            { num: 3, label: t("stepEstimate") },
-          ].map((step, i) => {
-            const active = currentMilestone === step.num;
-            const done = currentMilestone > step.num;
-            return (
-              <li key={step.num} className="flex items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 border transition-colors ${
-                    active
-                      ? "border-primary bg-primary/15 text-primary font-bold"
-                      : done
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                        : "border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400"
-                  }`}
-                >
-                  {done && <CheckIcon className="h-3.5 w-3.5" />}
-                  <span>{step.label}</span>
-                </span>
-                {i < 2 && <span className="text-gray-300 dark:text-gray-700" aria-hidden="true">/</span>}
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+    <div ref={calculatorTopRef} className="space-y-7">
+      {/* 3-Step Milestone Bar + Direct Consultation Button */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Progress">
+          <ol className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium">
+            {[
+              { num: 1, label: t("stepProject") },
+              { num: 2, label: t("stepDetails") },
+              { num: 3, label: t("stepEstimate") },
+            ].map((step, i) => {
+              const active = currentMilestone === step.num;
+              const done = currentMilestone > step.num;
+              return (
+                <li key={step.num} className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 border transition-colors ${
+                      active
+                        ? "border-primary bg-primary/15 text-primary font-bold"
+                        : done
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : "border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400"
+                    }`}
+                  >
+                    {done && <CheckIcon className="h-3.5 w-3.5" />}
+                    <span>{step.label}</span>
+                  </span>
+                  {i < 2 && <span className="text-gray-300 dark:text-gray-700" aria-hidden="true">←</span>}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+
+        <button
+          type="button"
+          onClick={openStandaloneConsultation}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white/90 dark:bg-gray-900/90 px-3.5 py-2 text-xs font-semibold text-gray-800 dark:text-gray-200 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+        >
+          <ChatBubbleLeftRightIcon className="h-4 w-4 text-primary" />
+          <span>{t("consultTopCta")}</span>
+        </button>
+      </div>
 
       {/* Main Responsive Grid: Form + Quiet Sticky Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -579,7 +704,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
               >
                 {catalog.markets.map((m) => (
                   <option key={m.code} value={m.code}>
-                    {m.name} ({m.currency}){!m.computable ? (isAr ? " — مراجعة يدوية" : " — Manual review") : ""}
+                    {m.name} ({m.currency})
                   </option>
                 ))}
                 <option value="OTHER">{t("marketOther")}</option>
@@ -624,7 +749,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                 })}
               </div>
 
-              {track === "help_decide" && (
+              {(track === "help_decide" || track === "ready_made") && (
                 <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-xs sm:text-sm space-y-3">
                   <div className="font-bold text-gray-900 dark:text-white">{t("helpDecideTitle")}</div>
                   <p className="text-slate-700 dark:text-slate-300">{t("helpDecideCustom")}</p>
@@ -642,11 +767,8 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setTrack("ready_made");
-                        markDirty();
-                      }}
-                      className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3.5 py-2 text-xs font-semibold text-gray-800 dark:text-gray-200 hover:border-primary cursor-pointer"
+                      onClick={openStandaloneConsultation}
+                      className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3.5 py-2 text-xs font-semibold text-gray-800 dark:text-gray-200 hover:border-primary hover:text-primary cursor-pointer"
                     >
                       {t("helpDecideCtaPackage")}
                     </button>
@@ -1116,21 +1238,8 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                 })}
               </div>
 
-              {/* Explicit Confirmation & Calculate CTA */}
+              {/* Single Calculate CTA (no duplicate consent checkbox) */}
               <div className="pt-4 border-t border-gray-100 dark:border-gray-800 space-y-4">
-                <label className="flex items-start gap-2.5 text-xs sm:text-sm text-gray-800 dark:text-gray-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    onChange={(e) => {
-                      setConfirmed(e.target.checked);
-                      setEstimateError(null);
-                    }}
-                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary shrink-0"
-                  />
-                  <span>{t("confirmLabel")}</span>
-                </label>
-
                 {estimateError && (
                   <div
                     role="alert"
@@ -1144,8 +1253,8 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                   <button
                     type="button"
                     onClick={handleCalculate}
-                    disabled={estimating || !confirmed}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-lg shadow-primary/20 hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    disabled={estimating}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/20 hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     <ShieldCheckIcon className="h-4 w-4" />
                     <span>
@@ -1159,8 +1268,17 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
 
                   <button
                     type="button"
+                    onClick={openStandaloneConsultation}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+                  >
+                    <ChatBubbleLeftRightIcon className="h-4 w-4" />
+                    <span>{t("ctaConsultation")}</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={handleReset}
-                    className="rounded-xl px-4 py-3 text-xs sm:text-sm font-medium text-gray-500 hover:text-red-500 transition-colors cursor-pointer"
+                    className="rounded-xl px-3 py-3 text-xs sm:text-sm font-medium text-gray-500 hover:text-red-500 transition-colors cursor-pointer"
                   >
                     {t("resetBtn")}
                   </button>
@@ -1169,7 +1287,20 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
             </section>
           </div>
 
-          {/* Card 3: Server Estimate / Manual Review Result */}
+          {/* Standalone Consultation Panel (accessible before calculating) */}
+          {standaloneConsultationOpen && (!result || isStale) && (
+            <div ref={consultationSectionRef} className="pt-1">
+              <EstimatorContactPanel
+                intent="consultation"
+                scope={currentScopePayload}
+                scopeSummaryText={currentScopeSummaryText}
+                whatsappMessage={generalConsultWhatsapp}
+                onClose={() => setStandaloneConsultationOpen(false)}
+              />
+            </div>
+          )}
+
+          {/* Card 3: Personal Branded Estimate Result */}
           {result && (
             <div ref={resultSectionRef} className="pt-2">
               <EstimateResultPanel
@@ -1177,8 +1308,6 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                 result={result}
                 isStale={isStale}
                 isRefreshing={estimating}
-                quoteOpenSignal={quoteOpenSignal}
-                printSignal={printSignal}
                 selectedScope={{
                   market,
                   type: projectType,
@@ -1198,10 +1327,9 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
           )}
         </div>
 
-        {/* Sticky Scope & Action Command Center (Desktop) + Collapsible on Mobile */}
+        {/* Sticky Scope Checklist (Desktop) — Never duplicates Total or Quote/PDF buttons when result is visible */}
         <aside className="no-print lg:col-span-4 lg:sticky lg:top-8 space-y-4">
           <div className="rounded-2xl sm:rounded-3xl border border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-[#0c1424]/95 backdrop-blur-xl p-5 shadow-md shadow-black/[0.03] dark:shadow-black/25">
-            {/* Header + Live Status Pill */}
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -1213,25 +1341,9 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                     {t("summaryTitle")}
                   </h2>
                   {result && !isStale ? (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        result.status === "estimated"
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                      }`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          result.status === "estimated" ? "bg-emerald-500" : "bg-amber-500"
-                        }`}
-                      />
-                      {result.status === "estimated"
-                        ? isAr
-                          ? "جاهز"
-                          : "Ready"
-                        : isAr
-                          ? "مراجعة"
-                          : "Review"}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      {isAr ? "جاهز" : "Ready"}
                     </span>
                   ) : isStale ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
@@ -1248,121 +1360,17 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
             </div>
 
             <div className={`${mobileSummaryOpen ? "block" : "hidden lg:block"} mt-4 space-y-3.5 text-xs`}>
-              {/* Live Verified Result Preview (when fresh) */}
-              {result && !isStale && result.status === "estimated" && (
-                <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-primary">
-                    <span>
-                      {result.basis === "hybrid"
-                        ? t("priceTagEstimated")
-                        : result.basis === "general_context"
-                          ? t("priceTagContext")
-                          : t("priceTagPublished")}
-                    </span>
-                    <span className="font-mono text-[10px] opacity-80">{result.version}</span>
-                  </div>
-                  <div
-                    className={`font-mono text-xl font-extrabold tracking-tight text-gray-900 dark:text-white ${
-                      isAr ? "text-right" : "text-left"
-                    }`}
-                  >
-                    {result.basis === "hybrid" && (
-                      <span className="text-xs font-sans font-semibold text-slate-500 dark:text-slate-400 me-1.5">
-                        {t("approxPrefix")}
-                      </span>
-                    )}
-                    <bdi dir="ltr">
-                      {formatLocalCurrency(
-                        result.basis === "hybrid"
-                          ? roundHeadlineEstimate(result.estimate)
-                          : result.estimate,
-                        result.currency
-                      )}
-                    </bdi>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300 gap-2">
-                    {result.interval === "inclusion_scenarios" &&
-                    result.low !== null &&
-                    result.high !== null ? (
-                      <bdi dir="ltr" className="font-mono text-primary font-semibold">
-                        {formatLocalCurrency(result.low, result.currency)} –{" "}
-                        {formatLocalCurrency(result.high, result.currency)}
-                      </bdi>
-                    ) : result.median !== null ? (
-                      <span>
-                        {isAr ? "الوسيط:" : "Median:"}{" "}
-                        <bdi dir="ltr" className="font-mono font-bold text-primary">
-                          {formatLocalCurrency(result.median, result.currency)}
-                        </bdi>
-                      </span>
-                    ) : (
-                      <span className="text-gray-500 dark:text-gray-400">
-                        {result.basis === "general_context"
-                          ? isAr
-                            ? "للمقارنة العامة فقط"
-                            : "General context only"
-                          : isAr
-                            ? "عينة محدودة"
-                            : "Limited sample"}
-                      </span>
-                    )}
-                    <span className="text-gray-500 dark:text-gray-400 shrink-0">
-                      {isAr
-                        ? `${result.matchedN}/${result.sampleN} عروض`
-                        : `${result.matchedN}/${result.sampleN} offers`}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      resultSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-                    }
-                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
-                  >
-                    <ArrowDownIcon className="h-3 w-3" />
-                    <span>
-                      {result.basis === "hybrid"
-                        ? t("howCalculatedBtn")
-                        : isAr
-                          ? "اعرض المصادر والمنهجية"
-                          : "Jump to sources & details"}
-                    </span>
-                  </button>
-                </div>
-              )}
-
-              {result && !isStale && result.status === "manual_review" && (
-                <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-                    <ExclamationTriangleIcon className="h-4 w-4 shrink-0" />
-                    <span>{isAr ? "يتطلب مراجعة يدوية" : "Manual review required"}</span>
-                  </div>
-                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/90 leading-relaxed">
-                    {isAr
-                      ? `تم رصد ${result.reasons.length} سبب يحتاج تقييم شخصي بدل تقدير تلقائي.`
-                      : `${result.reasons.length} item(s) flagged for personal scoping instead of an automated estimate.`}
-                  </p>
-                </div>
-              )}
-
               {/* Compact Scope Details */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
-                  <span className="text-gray-500 dark:text-gray-400">{isAr ? "السوق" : "Market"}</span>
+                  <span className="text-gray-500 dark:text-gray-400">{t("summaryCountry")}</span>
                   <span className="font-semibold text-gray-900 dark:text-white">
                     {selectedMarketObj ? `${selectedMarketObj.name} (${selectedMarketObj.currency})` : t("marketOther")}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
-                  <span className="text-gray-500 dark:text-gray-400">{isAr ? "المسار" : "Track"}</span>
-                  <span className="font-semibold text-gray-900 dark:text-white">
-                    {track === "ready_made" ? t("trackPackage") : t("trackCustom")}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
-                  <span className="text-gray-500 dark:text-gray-400">{isAr ? "نوع المشروع" : "Project type"}</span>
+                  <span className="text-gray-500 dark:text-gray-400">{t("projectTypeHeading")}</span>
                   <span className="font-semibold text-gray-900 dark:text-white text-end">
                     {currentBase ? currentBase.name : isAr ? "غير محدد" : "Unspecified"}
                   </span>
@@ -1414,102 +1422,25 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                     </div>
                   </div>
                 )}
-
-                {!exceptions.includes("none") && exceptions.length > 0 && (
-                  <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
-                    {isAr
-                      ? `تم تحديد ${exceptions.length} متطلبات استثنائية (مراجعة يدوية)`
-                      : `${exceptions.length} exceptional item(s) flagged (manual review)`}
-                  </div>
-                )}
               </div>
 
-              {/* Sticky Action Dock */}
-              <div className="pt-3 border-t border-gray-200/80 dark:border-gray-800 space-y-2.5">
+              {/* Sidebar Footer: Only shows Calculate/Refresh when needed; jumps to result card when fresh */}
+              <div className="pt-2 space-y-2">
                 {!result || isStale ? (
-                  <>
-                    <label className="flex items-start gap-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 p-2.5 text-[11px] text-gray-700 dark:text-gray-300 cursor-pointer hover:border-primary/40 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={confirmed}
-                        onChange={(e) => {
-                          setConfirmed(e.target.checked);
-                          setEstimateError(null);
-                        }}
-                        className="mt-0.5 h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary shrink-0"
-                      />
-                      <span className="leading-relaxed">
-                        {isAr
-                          ? "راجعت النطاق والسوق وموافق على حساب التقدير"
-                          : "I reviewed the scope & market to calculate"}
-                      </span>
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={handleCalculate}
-                      disabled={estimating || !confirmed}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
-                    >
-                      {isStale ? (
-                        <ArrowPathIcon className={`h-4 w-4 ${estimating ? "animate-spin" : ""}`} />
-                      ) : (
-                        <ShieldCheckIcon className="h-4 w-4" />
-                      )}
-                      <span>
-                        {estimating
-                          ? t("calculatingBtn")
-                          : isStale
-                            ? t("refreshEstimateBtn")
-                            : t("calculateBtn")}
-                      </span>
-                    </button>
-
-                    {estimateError && (
-                      <p role="alert" className="text-[11px] text-red-500 leading-relaxed">
-                        {estimateError}
-                      </p>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={handleReset}
-                      className="w-full rounded-xl py-2 text-xs font-medium text-gray-500 hover:text-red-500 hover:bg-red-500/5 transition-colors cursor-pointer"
-                    >
-                      {t("resetBtn")}
-                    </button>
-                  </>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {t("summaryPending")}
+                  </p>
                 ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setQuoteOpenSignal((n) => n + 1)}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all cursor-pointer"
-                    >
-                      <PaperAirplaneIcon className="h-4 w-4" />
-                      <span>{t("ctaQuote")}</span>
-                    </button>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setPrintSignal((n) => n + 1)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2.5 text-xs font-semibold text-gray-800 dark:text-gray-200 hover:border-primary hover:text-primary transition-colors cursor-pointer"
-                      >
-                        <PrinterIcon className="h-3.5 w-3.5" />
-                        <span>{isAr ? "حفظ PDF" : "Save PDF"}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleReset}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-800 px-3 py-2.5 text-xs font-medium text-gray-600 dark:text-gray-400 hover:border-red-500/40 hover:text-red-500 transition-colors cursor-pointer"
-                      >
-                        <ArrowPathIcon className="h-3.5 w-3.5" />
-                        <span>{t("resetBtn")}</span>
-                      </button>
-                    </div>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      resultSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                    }
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-primary hover:bg-primary/15 transition-colors cursor-pointer"
+                  >
+                    <ArrowDownIcon className="h-3.5 w-3.5" />
+                    <span>{t("jumpToResult")}</span>
+                  </button>
                 )}
               </div>
             </div>

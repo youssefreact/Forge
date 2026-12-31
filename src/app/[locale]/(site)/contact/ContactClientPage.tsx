@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { FaEnvelope, FaPhone, FaMapMarkerAlt } from "react-icons/fa";
+import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaWhatsapp } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
+import { Link } from "@/i18n/routing";
+import { CONTACT_WHATSAPP, buildWhatsAppUrl } from "@/lib/constants";
 import {
   fadeInUp,
   fadeIn,
@@ -141,7 +143,7 @@ export default function ContactClientPage() {
               </div>
             </motion.div>
 
-            {/* Phone */}
+            {/* Phone & WhatsApp */}
             <motion.div
               className="flex items-center gap-4"
               whileHover={{ x: hoverShift }}
@@ -150,13 +152,25 @@ export default function ContactClientPage() {
               <FaPhone className="h-6 w-6 text-primary shrink-0" />
               <div>
                 <h3 className="font-semibold">{t("phone")}</h3>
-                <a
-                  href="tel:+201098337262"
-                  className="text-secondary hover:text-primary transition-colors"
-                  dir="ltr"
-                >
-                  +20 10 9833 7262
-                </a>
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href={`tel:${CONTACT_WHATSAPP.e164}`}
+                    className="text-secondary hover:text-primary transition-colors"
+                    dir="ltr"
+                  >
+                    <bdi dir="ltr">{CONTACT_WHATSAPP.display}</bdi>
+                  </a>
+                  <a
+                    href={buildWhatsAppUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-analytics-redact="true"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+                  >
+                    <FaWhatsapp className="h-3.5 w-3.5" />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
               </div>
             </motion.div>
 
@@ -175,6 +189,21 @@ export default function ContactClientPage() {
                 </p>
               </div>
             </motion.div>
+
+            {/* Calculator Internal Link */}
+            <div className="pt-2">
+              <Link
+                href="/tools/website-cost-calculator"
+                className="inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/15 transition-colors"
+              >
+                <span>
+                  {locale === "ar"
+                    ? "احسب تكلفة موقعك"
+                    : "Estimate your website cost"}
+                </span>
+                <span aria-hidden="true">{locale === "ar" ? "←" : "→"}</span>
+              </Link>
+            </div>
           </motion.div>
         </motion.div>
 
