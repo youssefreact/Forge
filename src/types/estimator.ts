@@ -6,22 +6,33 @@ export type PackageChoice = "custom" | "ready_made";
 
 export type StoreBuild = "any" | "platform" | "bespoke";
 
-export interface PriceStats {
-  n: number;
-  mean: number;
-  median: number;
-  q25: number;
-  q75: number;
-  minimum: number;
-  maximum: number;
-}
+export type EstimateBasis =
+  | "category"
+  | "documented_subset"
+  | "hybrid"
+  | "limited_sample"
+  | "general_context"
+  | "manual_review";
+
+export type EstimateInterval = "middle_half" | "inclusion_scenarios" | "none";
+
+export type PriceTag = "published" | "estimated" | "context" | null;
+
+export type FeeBasis = "local" | "ratio" | "effort" | "included";
 
 export interface OfferSource {
   id: string;
   url: string;
-  noteAr: string | null;
   storeBuild: string | null;
-  documented: string[];
+}
+
+export interface FeeBreakdownItem {
+  id: string;
+  amount: number;
+  basis: FeeBasis;
+  sources: number;
+  unknownCount: number;
+  sampleN: number;
 }
 
 export interface EstimatorMarket {
@@ -127,11 +138,13 @@ export type AnalyzeResponse =
       message: string;
     };
 
-export interface LocalEstimatedResult {
+export interface LocalV3EstimatedResult {
   status: "estimated";
-  basis: "category" | "documented_subset";
+  basis: "category" | "documented_subset" | "hybrid" | "limited_sample" | "general_context";
+  priceTag: "published" | "estimated" | "context";
   version: string;
   snapshot: string;
+  requestId: string;
   market: string;
   marketName: string;
   currency: string;
@@ -140,48 +153,35 @@ export interface LocalEstimatedResult {
   packageChoice: PackageChoice;
   included: string[];
   items: string[];
+  sampleN: number;
   matchedN: number;
-  selected: PriceStats;
-  base: null;
+  baseMean: number;
+  unpricedBuild: boolean;
+  estimate: number;
+  median: number | null;
+  interval: EstimateInterval;
+  low: number | null;
+  high: number | null;
+  unknown: Record<string, number>;
+  feeBreakdown: FeeBreakdownItem[];
   sources: OfferSource[];
   methodology: {
+    unit: string;
     population: string;
     documentedMeaning: string;
     snapshot: string;
   };
   exclusions: string[];
-}
-
-export interface BenchmarkOnlyResult {
-  status: "benchmark_only";
-  basis: "benchmark_only";
-  version: string;
-  snapshot: string;
-  market: string;
-  marketName: string;
-  currency: string;
-  type: string;
-  storeBuild: StoreBuild;
-  packageChoice: PackageChoice;
-  included: string[];
-  items: string[];
-  matchedN: number;
-  selected: null;
-  base: PriceStats;
-  sources: OfferSource[];
-  methodology: {
-    population: string;
-    documentedMeaning: string;
-    snapshot: string;
-  };
-  exclusions: string[];
+  disclaimer: string;
 }
 
 export interface ManualReviewResult {
   status: "manual_review";
   basis: "manual_review";
+  priceTag: null;
   version: string;
   snapshot: string;
+  requestId: string;
   market: string;
   marketName: string;
   currency: string | null;
@@ -190,15 +190,28 @@ export interface ManualReviewResult {
   packageChoice: PackageChoice;
   included: string[];
   items: string[];
+  sampleN: null;
   matchedN: null;
-  selected: null;
-  base: null;
-  reasons: ReasonExplanation[];
+  baseMean: null;
+  unpricedBuild: boolean;
+  estimate: null;
+  median: null;
+  interval: "none";
+  low: null;
+  high: null;
+  unknown: Record<string, number>;
+  feeBreakdown: FeeBreakdownItem[];
+  sources: OfferSource[];
+  reasons: string[];
   reasonCodes: string[];
   exclusions: string[];
+  methodology: {
+    unit: string;
+    population: string;
+    documentedMeaning: string;
+    snapshot: string;
+  };
+  disclaimer: string;
 }
 
-export type EstimateResponse =
-  | LocalEstimatedResult
-  | BenchmarkOnlyResult
-  | ManualReviewResult;
+export type EstimateResponse = LocalV3EstimatedResult | ManualReviewResult;

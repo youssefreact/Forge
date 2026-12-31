@@ -18,7 +18,10 @@ import {
   ArrowDownIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
-import EstimateResultPanel, { formatLocalCurrency } from "./EstimateResultPanel";
+import EstimateResultPanel, {
+  formatLocalCurrency,
+  roundHeadlineEstimate,
+} from "./EstimateResultPanel";
 import type {
   AnalyzeDraft,
   AnalyzeResponse,
@@ -42,7 +45,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
   const isAr = locale === "ar";
 
   const validInitialCatalog =
-    initialCatalog && initialCatalog.version === "local-v2"
+    initialCatalog && initialCatalog.version === "local-v3"
       ? initialCatalog
       : null;
 
@@ -60,7 +63,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
         if (active && res.ok) {
           const data: EstimatorCatalog = await res.json();
           if (
-            data?.version === "local-v2" &&
+            data?.version === "local-v3" &&
             Array.isArray(data?.markets) &&
             Array.isArray(data?.bases)
           ) {
@@ -107,13 +110,22 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
   const [quoteOpenSignal, setQuoteOpenSignal] = useState(0);
   const [printSignal, setPrintSignal] = useState(0);
 
-  // Race-condition guards
+  // Race-condition & loop guards
   const analyzeSeqRef = useRef(0);
   const estimateSeqRef = useRef(0);
+  const estimateAbortRef = useRef<AbortController | null>(null);
+  const versionReloadAttemptedRef = useRef(false);
   const detailsSectionRef = useRef<HTMLDivElement | null>(null);
   const resultSectionRef = useRef<HTMLDivElement | null>(null);
 
   const markDirty = () => {
+    // Cancel any in-flight estimate request when scope changes
+    if (estimateAbortRef.current) {
+      estimateAbortRef.current.abort();
+      estimateAbortRef.current = null;
+      setEstimating(false);
+    }
+    estimateSeqRef.current++;
     if (result) {
       setIsStale(true);
     }
@@ -128,7 +140,13 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
       });
       if (res.ok) {
         const data: EstimatorCatalog = await res.json();
-        setCatalog(data);
+        if (
+          data?.version === "local-v3" &&
+          Array.isArray(data?.markets) &&
+          Array.isArray(data?.bases)
+        ) {
+          setCatalog(data);
+        }
       }
     } finally {
       setReloadingCatalog(false);
@@ -381,6 +399,12 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
     }
 
     const seq = ++estimateSeqRef.current;
+    if (estimateAbortRef.current) {
+      estimateAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    estimateAbortRef.current = controller;
+
     setEstimating(true);
     setEstimateError(null);
 
@@ -389,6 +413,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
     try {
       const res = await fetch("/api/website-estimator/estimate", {
         method: "POST",
+        signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
@@ -413,10 +438,17 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
 
       if (res.status === 409 && (data.code === "version_mismatch" || data.code === "draft_token_invalid")) {
         setEstimateError(data.message);
-        await handleRetryCatalog();
+        if (data.code === "draft_token_invalid") {
+          setDraftToken(null);
+        }
+        if (!versionReloadAttemptedRef.current) {
+          versionReloadAttemptedRef.current = true;
+          await handleRetryCatalog();
+        }
         setConfirmed(false);
         return;
       }
+      versionReloadAttemptedRef.current = false;
 
       if (!res.ok) {
         const firstErr = data?.errors ? Object.values(data.errors).flat()[0] : null;
@@ -1221,33 +1253,63 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                 <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4 space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-primary">
                     <span>
-                      {result.basis === "documented_subset"
-                        ? isAr
-                          ? "متوسط العروض المطابقة"
-                          : "Matched Offers Mean"
-                        : isAr
-                          ? "متوسط أسعار التأسيس"
-                          : "Published Setup Mean"}
+                      {result.basis === "hybrid"
+                        ? t("priceTagEstimated")
+                        : result.basis === "general_context"
+                          ? t("priceTagContext")
+                          : t("priceTagPublished")}
                     </span>
                     <span className="font-mono text-[10px] opacity-80">{result.version}</span>
                   </div>
                   <div
-                    dir="ltr"
                     className={`font-mono text-xl font-extrabold tracking-tight text-gray-900 dark:text-white ${
                       isAr ? "text-right" : "text-left"
                     }`}
                   >
-                    {formatLocalCurrency(result.selected.mean, result.currency)}
+                    {result.basis === "hybrid" && (
+                      <span className="text-xs font-sans font-semibold text-slate-500 dark:text-slate-400 me-1.5">
+                        {t("approxPrefix")}
+                      </span>
+                    )}
+                    <bdi dir="ltr">
+                      {formatLocalCurrency(
+                        result.basis === "hybrid"
+                          ? roundHeadlineEstimate(result.estimate)
+                          : result.estimate,
+                        result.currency
+                      )}
+                    </bdi>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
-                    <span>
-                      {isAr ? "الوسيط:" : "Median:"}{" "}
-                      <strong dir="ltr" className="font-mono text-primary">
-                        {formatLocalCurrency(result.selected.median, result.currency)}
-                      </strong>
-                    </span>
-                    <span className="text-gray-500 dark:text-gray-400">
-                      {isAr ? `${result.selected.n} عروض` : `${result.selected.n} offers`}
+                  <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300 gap-2">
+                    {result.interval === "inclusion_scenarios" &&
+                    result.low !== null &&
+                    result.high !== null ? (
+                      <bdi dir="ltr" className="font-mono text-primary font-semibold">
+                        {formatLocalCurrency(result.low, result.currency)} –{" "}
+                        {formatLocalCurrency(result.high, result.currency)}
+                      </bdi>
+                    ) : result.median !== null ? (
+                      <span>
+                        {isAr ? "الوسيط:" : "Median:"}{" "}
+                        <bdi dir="ltr" className="font-mono font-bold text-primary">
+                          {formatLocalCurrency(result.median, result.currency)}
+                        </bdi>
+                      </span>
+                    ) : (
+                      <span className="text-gray-500 dark:text-gray-400">
+                        {result.basis === "general_context"
+                          ? isAr
+                            ? "للمقارنة العامة فقط"
+                            : "General context only"
+                          : isAr
+                            ? "عينة محدودة"
+                            : "Limited sample"}
+                      </span>
+                    )}
+                    <span className="text-gray-500 dark:text-gray-400 shrink-0">
+                      {isAr
+                        ? `${result.matchedN}/${result.sampleN} عروض`
+                        : `${result.matchedN}/${result.sampleN} offers`}
                     </span>
                   </div>
                   <button
@@ -1258,22 +1320,14 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                     className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                   >
                     <ArrowDownIcon className="h-3 w-3" />
-                    <span>{isAr ? "اعرض المصادر والمنهجية" : "Jump to sources & details"}</span>
+                    <span>
+                      {result.basis === "hybrid"
+                        ? t("howCalculatedBtn")
+                        : isAr
+                          ? "اعرض المصادر والمنهجية"
+                          : "Jump to sources & details"}
+                    </span>
                   </button>
-                </div>
-              )}
-
-              {result && !isStale && result.status === "benchmark_only" && (
-                <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-                    <ExclamationTriangleIcon className="h-4 w-4 shrink-0" />
-                    <span>{isAr ? "يحتاج عرض سعر مخصص" : "Custom quote needed"}</span>
-                  </div>
-                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/90 leading-relaxed">
-                    {isAr
-                      ? `للمقارنة فقط — متوسط الفئة (${result.base.n} عروض): ${formatLocalCurrency(result.base.mean, result.currency)}`
-                      : `For comparison only — category mean (${result.base.n} offers): ${formatLocalCurrency(result.base.mean, result.currency)}`}
-                  </p>
                 </div>
               )}
 
