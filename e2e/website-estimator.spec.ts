@@ -15,7 +15,8 @@ test.describe("Website Cost Calculator (Personal Branded Estimate & SEO)", () =>
 
     await expect(page.locator("h1")).toHaveText("حاسبة تكلفة إنشاء موقع إلكتروني");
 
-    await page.locator("#estimator-market").selectOption("EG");
+    await page.locator("#estimator-market").click();
+    await page.getByRole("option", { name: /مصر/ }).click();
     await page.getByRole("button", { name: /^متجر إلكتروني/ }).click();
     await page.getByLabel(/ربط شركة شحن واحدة/).check();
     await page.getByLabel(/لغة ثانية/).check();

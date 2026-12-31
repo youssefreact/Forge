@@ -17,6 +17,7 @@ import {
   ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
 import EstimateResultPanel from "./EstimateResultPanel";
+import CountrySelect from "./CountrySelect";
 import EstimatorContactPanel, {
   type ContactScopePayload,
 } from "./EstimatorContactPanel";
@@ -683,32 +684,29 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
         {/* Main Column */}
         <div className="lg:col-span-8 space-y-6 min-w-0">
           {/* Card 1: Market, Delivery Track & Entry Path */}
-          <section className="no-print rounded-2xl sm:rounded-3xl border border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-[#0c1424]/90 backdrop-blur-md p-5 sm:p-7 shadow-sm space-y-6">
-            {/* Market Selector */}
+          <section className="no-print relative z-30 rounded-2xl sm:rounded-3xl border border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-[#0c1424]/90 backdrop-blur-md p-5 sm:p-7 shadow-sm space-y-6">
+            {/* Market Selector (Custom Searchable Country & Currency Dropdown) */}
             <div className="space-y-2">
               <label
+                id="estimator-market-label"
                 htmlFor="estimator-market"
                 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"
               >
                 <GlobeAltIcon className="h-4 w-4 text-primary shrink-0" />
                 <span>{t("marketLabel")}</span>
               </label>
-              <select
+              <CountrySelect
                 id="estimator-market"
+                labelId="estimator-market-label"
+                markets={catalog.markets}
                 value={market}
-                onChange={(e) => {
-                  setMarket(e.target.value);
+                otherLabel={t("marketOther")}
+                isAr={isAr}
+                onChange={(code) => {
+                  setMarket(code);
                   markDirty();
                 }}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 text-sm font-medium text-gray-900 dark:text-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
-              >
-                {catalog.markets.map((m) => (
-                  <option key={m.code} value={m.code}>
-                    {m.name} ({m.currency})
-                  </option>
-                ))}
-                <option value="OTHER">{t("marketOther")}</option>
-              </select>
+              />
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t("marketHint")}
               </p>
