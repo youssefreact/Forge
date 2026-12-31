@@ -93,6 +93,13 @@ export default async function Footer() {
             </p>
             <span className="hidden sm:inline-block text-gray-300 dark:text-gray-700">|</span>
             <Link
+              href="/tools/website-cost-calculator"
+              className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 hover:text-primary transition-colors"
+            >
+              {t("calculator")}
+            </Link>
+            <span className="hidden sm:inline-block text-gray-300 dark:text-gray-700">|</span>
+            <Link
               href="/privacy"
               className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 hover:text-primary transition-colors"
             >

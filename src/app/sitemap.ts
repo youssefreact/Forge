@@ -35,6 +35,7 @@ const STATIC_ROUTES: { path: string; changeFrequency: ChangeFreq; priority: numb
   { path: "/blog", changeFrequency: "daily", priority: 0.8 },
   { path: "/courses", changeFrequency: "weekly", priority: 0.6 },
   { path: "/projects", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/tools/website-cost-calculator", changeFrequency: "monthly", priority: 0.8 },
   { path: "/contact", changeFrequency: "monthly", priority: 0.6 },
   { path: "/privacy", changeFrequency: "monthly", priority: 0.3 },
 ];

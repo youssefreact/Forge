@@ -160,3 +160,43 @@ a {
     transform: none !important;
   }
 }
+
+/* ── Print Styles for Website Cost Estimator PDF Export ── */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  nav,
+  footer,
+  .buy-me-coffee-btn,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding-bottom: 0 !important;
+    min-height: auto !important;
+  }
+
+  .estimator-print-sheet {
+    display: block !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

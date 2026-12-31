@@ -11,6 +11,7 @@ import {
   BookOpenIcon,
   AcademicCapIcon,
   EnvelopeIcon,
+  CalculatorIcon,
 } from "@heroicons/react/24/outline";
 import { useTheme } from "@/app/context/ThemeContext";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -30,6 +31,7 @@ export default function Navbar() {
     { name: t("projects"), href: "/projects", icon: BriefcaseIcon, isExternal: false },
     { name: t("courses"), href: "/courses", icon: AcademicCapIcon, isExternal: false },
     { name: t("blog"), href: "/blog", icon: BookOpenIcon, isExternal: false },
+    { name: t("calculator"), href: "/tools/website-cost-calculator", icon: CalculatorIcon, isExternal: false },
     { name: t("contact"), href: "/contact", icon: EnvelopeIcon, isExternal: false },
   ];
 
