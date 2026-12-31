@@ -38,7 +38,12 @@ async function fetchInitialCatalog(locale: string): Promise<EstimatorCatalog | n
     );
     if (!res.ok) return null;
     const data = await res.json();
-    if (!data || !Array.isArray(data.markets) || !Array.isArray(data.bases)) {
+    if (
+      !data ||
+      data.version !== "local-v2" ||
+      !Array.isArray(data.markets) ||
+      !Array.isArray(data.bases)
+    ) {
       return null;
     }
     return data as EstimatorCatalog;

@@ -1,24 +1,28 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  ArrowPathIcon,
+  ArrowTopRightOnSquareIcon,
   CheckCircleIcon,
   ChevronDownIcon,
-  ClipboardDocumentIcon,
   ClipboardDocumentCheckIcon,
+  ClipboardDocumentIcon,
   ExclamationTriangleIcon,
   InformationCircleIcon,
   PaperAirplaneIcon,
   PencilSquareIcon,
   PrinterIcon,
-  ArrowPathIcon,
 } from "@heroicons/react/24/outline";
 import type {
   EstimatorCatalog,
   EstimateResponse,
+  OfferSource,
   PackageChoice,
+  PriceStats,
   ProjectTypeId,
+  StoreBuild,
 } from "@/types/estimator";
 
 interface EstimateResultPanelProps {
@@ -31,6 +35,7 @@ interface EstimateResultPanelProps {
   selectedScope: {
     market: string;
     type: ProjectTypeId | "";
+    storeBuild: StoreBuild;
     items: string[];
     exceptions: string[];
     packageChoice: PackageChoice;
@@ -41,16 +46,167 @@ interface EstimateResultPanelProps {
   onReset: () => void;
 }
 
-function formatMoney(amount: number, currency: string): string {
+export function formatLocalCurrency(amount: number, currency: string): string {
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
+      currencyDisplay: "code",
       maximumFractionDigits: 0,
     }).format(amount);
   } catch {
     return `${currency} ${amount.toLocaleString("en-US")}`;
   }
+}
+
+function StatsBar({
+  stats,
+  currency,
+  isAr,
+}: {
+  stats: PriceStats;
+  currency: string;
+  isAr: boolean;
+}) {
+  const span = Math.max(1, stats.maximum - stats.minimum);
+  const q25Pct = Math.min(96, Math.max(2, Math.round(((stats.q25 - stats.minimum) / span) * 100)));
+  const q75Pct = Math.min(98, Math.max(q25Pct + 2, Math.round(((stats.q75 - stats.minimum) / span) * 100)));
+  const medPct = Math.min(97, Math.max(3, Math.round(((stats.median - stats.minimum) / span) * 100)));
+
+  return (
+    <div className="mt-5 mb-4">
+      <div className="relative h-3 w-full rounded-full bg-gray-200 dark:bg-gray-800">
+        <div
+          style={{ left: `${q25Pct}%`, width: `${Math.max(4, q75Pct - q25Pct)}%` }}
+          className="absolute inset-y-0 rounded-full bg-primary/55"
+        />
+        <div
+          style={{ left: `${medPct}%` }}
+          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-4.5 w-4.5 rounded-full bg-primary border-2 border-white dark:border-gray-900 shadow-sm"
+          aria-hidden="true"
+        />
+      </div>
+      <div
+        className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-gray-500 dark:text-gray-400"
+        dir="ltr"
+      >
+        <span>Q25: {formatLocalCurrency(stats.q25, currency)}</span>
+        <span className="text-primary font-semibold">
+          {isAr ? "الوسيط" : "Median"}: {formatLocalCurrency(stats.median, currency)}
+        </span>
+        <span>Q75: {formatLocalCurrency(stats.q75, currency)}</span>
+      </div>
+      <p className="sr-only">
+        {`Mean ${stats.mean} ${currency}, median ${stats.median} ${currency}, middle 50 percent between ${stats.q25} and ${stats.q75} ${currency} across ${stats.n} offers.`}
+      </p>
+    </div>
+  );
+}
+
+function SourcesDrawer({
+  sources,
+  methodology,
+  version,
+  snapshot,
+  isOpen,
+  onToggle,
+}: {
+  sources: OfferSource[];
+  methodology: { population: string; documentedMeaning: string; snapshot: string };
+  version: string;
+  snapshot: string;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  const t = useTranslations("estimator");
+  const locale = useLocale();
+  const isAr = locale === "ar";
+
+  const formatBuildTag = (build: string) => {
+    if (build === "platform") return isAr ? "منصة جاهزة" : "Platform";
+    if (build === "custom") return isAr ? "تطوير مخصص" : "Custom";
+    if (build === "unspecified") return isAr ? "غير محدد" : "Unspecified";
+    return build;
+  };
+
+  return (
+    <div className="mt-6 border-t border-gray-100 dark:border-gray-800 pt-4">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        className="no-print flex w-full items-center justify-between text-sm font-semibold text-gray-900 dark:text-white hover:text-primary transition-colors cursor-pointer"
+      >
+        <span>{t("sourcesToggle")} ({sources.length})</span>
+        <ChevronDownIcon
+          className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180 text-primary" : ""}`}
+        />
+      </button>
+
+      <div className={`${isOpen ? "block" : "hidden print:block"} mt-4 space-y-4`}>
+        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 p-3.5 text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
+          <div className="font-semibold text-gray-800 dark:text-gray-200">
+            {t("sourcesMethodologyTitle")}
+          </div>
+          <p className="leading-relaxed text-left" dir="ltr">
+            {methodology.population}
+          </p>
+          <p className="leading-relaxed text-left" dir="ltr">
+            {methodology.documentedMeaning}
+          </p>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+            {t("aiNeutralNote")}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400 pt-1">
+            <span>{t("snapshotLabel")}:</span>
+            <span className="font-mono" dir="ltr">
+              {version} · {snapshot}
+            </span>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+            {t("sourcesListTitle")}
+          </div>
+          <ul className="space-y-2">
+            {sources.map((src) => (
+              <li
+                key={src.id}
+                className="rounded-xl border border-gray-200 dark:border-gray-800 p-3 text-xs space-y-1"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-primary">{src.id}</span>
+                    {src.storeBuild && (
+                      <span className="rounded-full bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-300">
+                        {formatBuildTag(src.storeBuild)}
+                      </span>
+                    )}
+                  </div>
+                  <a
+                    href={src.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    dir="ltr"
+                    className="inline-flex items-center gap-1 font-mono text-[11px] text-primary hover:underline break-all"
+                  >
+                    <span>{src.url.replace(/^https?:\/\//, "").split("/")[0]}</span>
+                    <ArrowTopRightOnSquareIcon className="h-3 w-3 shrink-0" />
+                  </a>
+                </div>
+                {src.noteAr && (
+                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed" dir="rtl">
+                    {src.noteAr}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function EstimateResultPanel({
@@ -69,13 +225,19 @@ export default function EstimateResultPanel({
   const locale = useLocale();
   const isAr = locale === "ar";
 
-  const [showBreakdown, setShowBreakdown] = useState(false);
-  const [weeklyCapacity, setWeeklyCapacity] = useState(30);
+  const [showSources, setShowSources] = useState(false);
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const [copied, setCopied] = useState(false);
-  const quoteFormRef = React.useRef<HTMLDivElement | null>(null);
+  const quoteFormRef = useRef<HTMLDivElement | null>(null);
 
-  React.useEffect(() => {
+  // Quote submission state
+  const [quoteName, setQuoteName] = useState("");
+  const [quoteEmail, setQuoteEmail] = useState("");
+  const [quoteNotes, setQuoteNotes] = useState("");
+  const [quoteStatus, setQuoteStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [quoteFeedback, setQuoteFeedback] = useState("");
+
+  useEffect(() => {
     if (quoteOpenSignal > 0 && !isStale) {
       setShowQuoteForm(true);
       setTimeout(() => {
@@ -84,21 +246,13 @@ export default function EstimateResultPanel({
     }
   }, [quoteOpenSignal, isStale]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (printSignal > 0 && !isStale) {
-      setShowBreakdown(true);
       setTimeout(() => {
         window.print();
-      }, 100);
+      }, 80);
     }
   }, [printSignal, isStale]);
-
-  // Quote submission state
-  const [quoteName, setQuoteName] = useState("");
-  const [quoteEmail, setQuoteEmail] = useState("");
-  const [quoteNotes, setQuoteNotes] = useState("");
-  const [quoteStatus, setQuoteStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
-  const [quoteFeedback, setQuoteFeedback] = useState("");
 
   const todayFormatted = useMemo(() => {
     try {
@@ -112,33 +266,39 @@ export default function EstimateResultPanel({
     }
   }, [isAr]);
 
-  const refMarkerPercent = useMemo(() => {
-    if (result.status !== "estimated") return 50;
-    const span = result.usd.high - result.usd.low;
-    if (span <= 0) return 50;
-    const pct = ((result.usd.reference - result.usd.low) / span) * 100;
-    return Math.min(96, Math.max(4, Math.round(pct)));
-  }, [result]);
+  const featureName = (id: string) =>
+    catalog.features.find((f) => f.id === id)?.name ?? id;
+
+  const storeBuildLabel = (id: StoreBuild) =>
+    catalog.storeBuilds.find((b) => b.id === id)?.label ?? id;
 
   const buildCopyableBrief = (): string => {
     const lines = [
-      `The Forge — Website Cost Estimate (${result.version} / ${result.snapshot})`,
-      `Market: ${result.marketName} (${result.market})`,
-      `Track: ${result.packageChoice === "ready_made" ? "Ready-made package" : "Custom development"}`,
+      `The Forge — Local Website Pricing Reference (${result.version} / ${result.snapshot})`,
+      `Market: ${result.marketName} (${result.market})${result.currency ? ` [${result.currency}]` : ""}`,
       `Project Type: ${result.type ?? "Unspecified"}`,
+      ...(result.type === "store" ? [`Store Build: ${result.storeBuild}`] : []),
       `Included: ${result.included.length ? result.included.join(", ") : "None"}`,
-      `Add-ons: ${result.items.length ? result.items.join(", ") : "None"}`,
+      `Selected Features: ${result.items.length ? result.items.join(", ") : "None"}`,
     ];
 
     if (result.status === "estimated") {
+      const s = result.selected;
       lines.push(
-        `Planning Range (USD): $${result.usd.low.toLocaleString()} – $${result.usd.high.toLocaleString()} (Reference: $${result.usd.reference.toLocaleString()})`,
-        `Effort Hours (L/R/H): ${result.hours.low} / ${result.hours.reference} / ${result.hours.high} hrs`,
-        `Applied Rate Band: $${result.rateUsd.low}–$${result.rateUsd.high}/hr (${result.source.kind})`
+        `Basis: ${result.basis} (${s.n} published offers)`,
+        `Published Setup Mean: ${formatLocalCurrency(s.mean, result.currency)}`,
+        `Median: ${formatLocalCurrency(s.median, result.currency)}`,
+        `Middle 50%: ${formatLocalCurrency(s.q25, result.currency)} – ${formatLocalCurrency(s.q75, result.currency)}`
+      );
+    } else if (result.status === "benchmark_only") {
+      const b = result.base;
+      lines.push(
+        `Outcome: Custom quote required (only ${result.matchedN} offers documented all selections together).`,
+        `For comparison only — general category average (${b.n} offers): ${formatLocalCurrency(b.mean, result.currency)} (Median: ${formatLocalCurrency(b.median, result.currency)}). NOT a total quote.`
       );
     } else {
       lines.push(
-        `Outcome: Manual Review`,
+        `Outcome: Manual Review Required`,
         `Reasons: ${result.reasonCodes.join(", ")}`
       );
     }
@@ -151,16 +311,13 @@ export default function EstimateResultPanel({
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      // ignore clipboard restrictions
+      // ignore clipboard errors
     }
   };
 
   const handlePrint = () => {
     if (isStale) return;
-    setShowBreakdown(true);
-    setTimeout(() => {
-      window.print();
-    }, 80);
+    window.print();
   };
 
   const handleSendQuote = async (e: React.FormEvent) => {
@@ -174,8 +331,8 @@ export default function EstimateResultPanel({
       const userMessage = quoteNotes.trim()
         ? quoteNotes.trim()
         : isAr
-          ? "طلب عرض سعر شخصي بناءً على نطاق المشروع المحدد في حاسبة التكلفة."
-          : "Requesting a personal quote based on the scope confirmed in the website cost calculator.";
+          ? "طلب تسعير شخصي بناءً على نطاق المشروع المختار في الحاسبة."
+          : "Requesting a personal quote based on the scope selected in the website cost calculator.";
 
       const res = await fetch("/api/contact", {
         method: "POST",
@@ -194,6 +351,7 @@ export default function EstimateResultPanel({
             version: catalog.version,
             market: selectedScope.market,
             type: selectedScope.type || null,
+            storeBuild: selectedScope.type === "store" ? selectedScope.storeBuild : "any",
             packageChoice: selectedScope.packageChoice,
             items: selectedScope.items,
             exceptions: selectedScope.exceptions,
@@ -232,10 +390,7 @@ export default function EstimateResultPanel({
   };
 
   return (
-    <div
-      className="estimator-print-sheet space-y-6"
-      aria-live="polite"
-    >
+    <div className="estimator-print-sheet space-y-6" aria-live="polite">
       {/* Print-only branded header */}
       <div className="hidden print:block border-b-2 border-gray-900 pb-4 mb-6">
         <div className="flex items-center justify-between">
@@ -244,12 +399,12 @@ export default function EstimateResultPanel({
               THE FORGE — Youssef Elmohamadi
             </p>
             <h1 className="text-2xl font-bold text-gray-900 mt-1">
-              {isAr ? "تقدير مبدئي لتطوير موقع إلكتروني" : "Website Custom Development Estimate"}
+              {isAr ? "مرجع أسعار تأسيس المواقع المعلنة" : "Published Local Website Setup Reference"}
             </h1>
           </div>
           <div className="text-end text-xs text-gray-600">
             <div>{todayFormatted}</div>
-            <div dir="ltr">elmohamadi.site</div>
+            <div dir="ltr">elmohamadi.site · {result.version}</div>
             <div dir="ltr">youssef.elmohamadi.dev@gmail.com</div>
           </div>
         </div>
@@ -277,240 +432,172 @@ export default function EstimateResultPanel({
         </div>
       )}
 
-      {/* Main Result Card */}
-      {result.status === "estimated" ? (
+      {/* Outcome 1: Category or Documented Subset */}
+      {result.status === "estimated" && (
         <div
           className={`print-break-avoid rounded-2xl sm:rounded-3xl border border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-[#0c1424]/95 p-5 sm:p-8 shadow-sm transition-opacity ${
             isStale ? "opacity-65" : ""
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-primary">
-              {t("resultRangeLabel")}
+              {result.basis === "documented_subset" ? t("subsetHeading") : t("categoryHeading")}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 dark:bg-gray-800 px-3 py-1 text-xs font-medium text-gray-700 dark:text-gray-300">
               <span>{result.marketName}</span>
               <span className="text-gray-400">·</span>
-              <span dir="ltr" className="font-mono">{result.market}</span>
+              <span dir="ltr" className="font-mono">{result.currency}</span>
             </span>
           </div>
 
-          {/* Hero Range Numbers */}
-          <div className="my-2">
-            <div
-              dir="ltr"
-              className={`font-mono font-extrabold text-3xl sm:text-5xl tracking-tight text-gray-900 dark:text-white ${
-                isAr ? "text-right" : "text-left"
-              }`}
-            >
-              {formatMoney(result.usd.low, "USD")}
-              <span className="mx-2 text-gray-400 font-normal">–</span>
-              {formatMoney(result.usd.high, "USD")}
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-baseline gap-2 text-sm sm:text-base text-slate-600 dark:text-slate-300">
-              <span>{t("resultReferenceLabel")}:</span>
-              <strong dir="ltr" className="font-mono font-bold text-primary text-lg">
-                {formatMoney(result.usd.reference, "USD")}
-              </strong>
-              <span className="text-xs text-gray-500 dark:text-gray-400 font-mono" dir="ltr">
-                ({result.hours.low} / {result.hours.reference} / {result.hours.high} {t("hoursUnit")})
-              </span>
-            </div>
+          {/* Hero Mean Figure in Native Currency */}
+          <div
+            dir="ltr"
+            className={`font-mono font-extrabold text-3xl sm:text-5xl tracking-tight text-gray-900 dark:text-white my-2 ${
+              isAr ? "text-right" : "text-left"
+            }`}
+          >
+            {formatLocalCurrency(result.selected.mean, result.currency)}
           </div>
 
-          {/* Horizontal Range Visualization */}
-          <div className="mt-6 mb-5">
-            <div className="relative h-3 w-full rounded-full bg-gray-200 dark:bg-gray-800 overflow-visible">
-              <div
-                className="absolute inset-y-0 left-0 right-0 rounded-full bg-gradient-to-r from-primary/30 via-primary/60 to-primary/30"
-              />
-              <div
-                style={{ left: `${refMarkerPercent}%` }}
-                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-5 w-5 rounded-full bg-primary border-2 border-white dark:border-gray-900 shadow-md"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs font-mono text-gray-500 dark:text-gray-400" dir="ltr">
-              <span>{t("hoursLow")}: {formatMoney(result.usd.low, "USD")}</span>
-              <span className="text-primary font-semibold">
-                {t("hoursRef")}: {formatMoney(result.usd.reference, "USD")}
-              </span>
-              <span>{t("hoursHigh")}: {formatMoney(result.usd.high, "USD")}</span>
-            </div>
-            <p className="sr-only">
-              {`Low ${result.usd.low} USD, reference ${result.usd.reference} USD, high ${result.usd.high} USD.`}
+          {/* Sample count + Median & Middle 50% */}
+          <div className="space-y-1.5 text-sm sm:text-base text-slate-700 dark:text-slate-200 mt-3">
+            <p className="font-medium">
+              {t("offersAndMedian", {
+                n: result.selected.n,
+                market: result.marketName,
+                median: formatLocalCurrency(result.selected.median, result.currency),
+              })}
+            </p>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+              {t("middleHalfLine", {
+                q25: formatLocalCurrency(result.selected.q25, result.currency),
+                q75: formatLocalCurrency(result.selected.q75, result.currency),
+              })}
             </p>
           </div>
 
-          {/* Optional FX Display or Clear USD-only Note */}
-          {result.fx?.available && result.fx.amount ? (
-            <div className="mb-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/60 px-4 py-3 text-xs sm:text-sm">
-              <div className="font-semibold text-gray-800 dark:text-gray-200">
-                {t("fxConvertedLabel", { currency: result.fx.currency })}
-              </div>
-              <div dir="ltr" className={`font-mono font-bold text-gray-900 dark:text-white mt-1 ${isAr ? "text-right" : "text-left"}`}>
-                {formatMoney(result.fx.amount.low, result.fx.currency)} –{" "}
-                {formatMoney(result.fx.amount.high, result.fx.currency)}
-                <span className="mx-2 text-gray-500 font-normal">
-                  ({t("hoursRef")}: {formatMoney(result.fx.amount.reference, result.fx.currency)})
-                </span>
-              </div>
-              <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-                1 USD = {result.fx.ratePerUsd} {result.fx.currency} · {result.fx.source} ({result.fx.snapshotDate})
-              </div>
-            </div>
-          ) : result.localCurrency !== "USD" ? (
-            <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-              {t("fxUnavailableNote", { currency: result.localCurrency })}
-            </p>
-          ) : null}
+          <StatsBar stats={result.selected} currency={result.currency} isAr={isAr} />
 
-          {/* Explicit Disclaimer */}
-          <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed border-t border-gray-100 dark:border-gray-800 pt-4">
-            {t("resultDisclaimer")}
-          </p>
-
-          {/* Directory Sample / Store Proxy Limitation Notice */}
-          {(result.source.storeProxy || result.source.kind === "sample") && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-              <InformationCircleIcon className="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
-              <span>{result.source.storeProxy ? t("proxyWarning") : t("sampleWarning")}</span>
+          {/* Filter sample-change disclosure */}
+          {result.basis === "documented_subset" && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/5 p-3.5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              <InformationCircleIcon className="h-4 w-4 shrink-0 text-primary mt-0.5" />
+              <span>{t("subsetSampleNote")}</span>
             </div>
           )}
 
-          {/* Expandable Breakdown */}
-          <div className="mt-6 border-t border-gray-100 dark:border-gray-800 pt-4">
-            <button
-              type="button"
-              onClick={() => setShowBreakdown((v) => !v)}
-              aria-expanded={showBreakdown}
-              className="no-print flex w-full items-center justify-between text-sm font-semibold text-gray-900 dark:text-white hover:text-primary transition-colors cursor-pointer"
-            >
-              <span>{t("breakdownToggle")}</span>
-              <ChevronDownIcon
-                className={`h-4 w-4 transition-transform ${showBreakdown ? "rotate-180 text-primary" : ""}`}
-              />
-            </button>
+          {/* Mandatory Honest Disclaimer */}
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-gray-100 dark:border-gray-800 pt-4 mt-4">
+            {t("resultDisclaimer")}
+          </p>
 
-            <div className={`${showBreakdown ? "block" : "hidden print:block"} mt-4 space-y-5`}>
-              {/* Itemized Hours Table */}
-              <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-                <table className="w-full text-xs sm:text-sm">
-                  <thead className="bg-gray-50 dark:bg-gray-900/70 text-gray-600 dark:text-gray-400">
-                    <tr>
-                      <th className="py-2.5 px-3 text-start font-semibold">{t("breakdownBase")}</th>
-                      <th className="py-2.5 px-3 text-end font-mono font-semibold">{t("hoursLow")}</th>
-                      <th className="py-2.5 px-3 text-end font-mono font-semibold">{t("hoursRef")}</th>
-                      <th className="py-2.5 px-3 text-end font-mono font-semibold">{t("hoursHigh")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                    <tr>
-                      <td className="py-2.5 px-3 font-medium text-gray-900 dark:text-white">
-                        {result.breakdown.base.name}
-                      </td>
-                      <td className="py-2.5 px-3 text-end font-mono">{result.breakdown.base.hours.low}</td>
-                      <td className="py-2.5 px-3 text-end font-mono">{result.breakdown.base.hours.reference}</td>
-                      <td className="py-2.5 px-3 text-end font-mono">{result.breakdown.base.hours.high}</td>
-                    </tr>
-                    {result.breakdown.included.map((inc) => (
-                      <tr key={inc.id} className="bg-emerald-500/5">
-                        <td className="py-2 px-3 text-emerald-700 dark:text-emerald-400">
-                          {inc.name}{" "}
-                          <span className="inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold">
-                            {t("includedBadge")}
-                          </span>
-                        </td>
-                        <td colSpan={3} className="py-2 px-3 text-end text-xs text-emerald-600 dark:text-emerald-400">
-                          {t("breakdownIncluded")}
-                        </td>
-                      </tr>
-                    ))}
-                    {result.breakdown.addons.map((addon) => (
-                      <tr key={addon.id}>
-                        <td className="py-2.5 px-3 text-gray-700 dark:text-gray-300">{addon.name}</td>
-                        <td className="py-2.5 px-3 text-end font-mono">+{addon.hours.low}</td>
-                        <td className="py-2.5 px-3 text-end font-mono">+{addon.hours.reference}</td>
-                        <td className="py-2.5 px-3 text-end font-mono">+{addon.hours.high}</td>
-                      </tr>
-                    ))}
-                    <tr className="bg-gray-50 dark:bg-gray-900/80 font-bold text-gray-900 dark:text-white">
-                      <td className="py-2.5 px-3">{isAr ? "إجمالي الساعات" : "Total Effort Hours"}</td>
-                      <td className="py-2.5 px-3 text-end font-mono">{result.hours.low} {t("hoursUnit")}</td>
-                      <td className="py-2.5 px-3 text-end font-mono text-primary">{result.hours.reference} {t("hoursUnit")}</td>
-                      <td className="py-2.5 px-3 text-end font-mono">{result.hours.high} {t("hoursUnit")}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+          <SourcesDrawer
+            sources={result.sources}
+            methodology={result.methodology}
+            version={result.version}
+            snapshot={result.snapshot}
+            isOpen={showSources}
+            onToggle={() => setShowSources((v) => !v)}
+          />
+        </div>
+      )}
 
-              {/* Rate Band & Formula */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-1">
-                  <div className="font-semibold text-gray-700 dark:text-gray-300">{t("rateBandLabel")}</div>
-                  <div className="font-mono text-gray-900 dark:text-white font-bold" dir="ltr">
-                    ${result.rateUsd.low} – ${result.rateUsd.high} USD / hr
-                  </div>
-                  <div className="text-gray-500 dark:text-gray-400">
-                    {t("sourceLabel")}:{" "}
-                    <a
-                      href={result.source.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary hover:underline break-all"
-                      dir="ltr"
-                    >
-                      Clutch ({result.source.kind})
-                    </a>
-                  </div>
-                  <div className="text-gray-500 dark:text-gray-400 font-mono" dir="ltr">
-                    {t("snapshotLabel")}: {result.version} · {result.snapshot}
-                  </div>
-                </div>
-
-                {/* Optional Editable Calendar Duration (distinct from effort hours) */}
-                <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-2">
-                  <div className="font-semibold text-gray-700 dark:text-gray-300">{t("durationTitle")}</div>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-                    {t("durationExplain")}
-                  </p>
-                  <div className="no-print flex items-center justify-between gap-3">
-                    <label htmlFor="weekly-capacity" className="text-[11px] text-gray-600 dark:text-gray-300">
-                      {t("capacityLabel")}
-                    </label>
-                    <input
-                      id="weekly-capacity"
-                      type="number"
-                      min={10}
-                      max={120}
-                      step={5}
-                      value={weeklyCapacity}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        if (!Number.isNaN(v)) setWeeklyCapacity(Math.min(120, Math.max(10, v)));
-                      }}
-                      className="w-20 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-1 text-end font-mono text-xs"
-                    />
-                  </div>
-                  <div className="font-mono font-bold text-gray-900 dark:text-white">
-                    {Math.max(1, Math.ceil(result.hours.low / weeklyCapacity))} –{" "}
-                    {Math.max(1, Math.ceil(result.hours.high / weeklyCapacity))} {t("weeksUnit")}{" "}
-                    <span className="font-normal text-gray-500 dark:text-gray-400">
-                      ({t("hoursRef")}: ~{Math.max(1, Math.ceil(result.hours.reference / weeklyCapacity))} {t("weeksUnit")})
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                {t("provisionalNote")}
+      {/* Outcome 2: Benchmark Only (Full scope needs custom quote; category average strictly for comparison) */}
+      {result.status === "benchmark_only" && (
+        <div
+          className={`print-break-avoid rounded-2xl sm:rounded-3xl border border-amber-500/40 bg-white/95 dark:bg-[#0c1424]/95 p-5 sm:p-8 shadow-sm space-y-5 transition-opacity ${
+            isStale ? "opacity-65" : ""
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-amber-500/15 p-2.5 text-amber-500 shrink-0">
+              <InformationCircleIcon className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-heading font-bold text-gray-900 dark:text-white">
+                {t("benchmarkTitle")}
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {t("benchmarkSubtitle")}
+              </p>
+              <p className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                {t("benchmarkMatchedNote", { matchedN: result.matchedN })}
               </p>
             </div>
           </div>
+
+          {/* Client selections needing confirmation as a group */}
+          <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 p-4 space-y-2 text-xs sm:text-sm">
+            <div className="font-semibold text-gray-800 dark:text-gray-200">
+              {t("benchmarkScopeGroupLabel")}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {result.type === "store" && result.storeBuild !== "any" && (
+                <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {storeBuildLabel(result.storeBuild)}
+                </span>
+              )}
+              {result.items.map((id) => (
+                <span
+                  key={id}
+                  className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
+                >
+                  {featureName(id)}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Secondary Section: Strictly For Comparison Only */}
+          <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/60 p-4 sm:p-5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+                {t("benchmarkComparisonTitle")}
+              </span>
+              <span className="font-mono text-xs text-gray-500 dark:text-gray-400" dir="ltr">
+                {result.marketName} · {result.currency}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {t("benchmarkComparisonSub")}
+            </p>
+            <div
+              dir="ltr"
+              className={`font-mono font-bold text-2xl sm:text-3xl text-gray-900 dark:text-white pt-1 ${
+                isAr ? "text-right" : "text-left"
+              }`}
+            >
+              {formatLocalCurrency(result.base.mean, result.currency)}
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {t("offersAndMedian", {
+                n: result.base.n,
+                market: result.marketName,
+                median: formatLocalCurrency(result.base.median, result.currency),
+              })}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t("middleHalfLine", {
+                q25: formatLocalCurrency(result.base.q25, result.currency),
+                q75: formatLocalCurrency(result.base.q75, result.currency),
+              })}
+            </p>
+          </div>
+
+          <SourcesDrawer
+            sources={result.sources}
+            methodology={result.methodology}
+            version={result.version}
+            snapshot={result.snapshot}
+            isOpen={showSources}
+            onToggle={() => setShowSources((v) => !v)}
+          />
         </div>
-      ) : (
-        /* First-Class Manual Review Outcome (zero fake money) */
+      )}
+
+      {/* Outcome 3: Manual Review (ZERO monetary figures) */}
+      {result.status === "manual_review" && (
         <div className="print-break-avoid rounded-2xl sm:rounded-3xl border border-amber-500/40 bg-white/95 dark:bg-[#0c1424]/95 p-5 sm:p-8 shadow-sm space-y-5">
           <div className="flex items-start gap-3">
             <div className="rounded-xl bg-amber-500/15 p-2.5 text-amber-500 shrink-0">
@@ -540,19 +627,29 @@ export default function EstimateResultPanel({
 
           <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/60 p-4 text-xs sm:text-sm space-y-1.5">
             <div>
-              <span className="text-gray-500 dark:text-gray-400">{isAr ? "السوق المختار: " : "Selected market: "}</span>
-              <strong className="text-gray-900 dark:text-white">{result.marketName} ({result.market})</strong>
+              <span className="text-gray-500 dark:text-gray-400">
+                {isAr ? "السوق المختار: " : "Selected market: "}
+              </span>
+              <strong className="text-gray-900 dark:text-white">
+                {result.marketName} ({result.market})
+              </strong>
             </div>
             {result.type && (
               <div>
-                <span className="text-gray-500 dark:text-gray-400">{isAr ? "نوع المشروع: " : "Project type: "}</span>
+                <span className="text-gray-500 dark:text-gray-400">
+                  {isAr ? "نوع المشروع: " : "Project type: "}
+                </span>
                 <strong className="text-gray-900 dark:text-white">{result.type}</strong>
               </div>
             )}
             {result.items.length > 0 && (
               <div>
-                <span className="text-gray-500 dark:text-gray-400">{isAr ? "الميزات المختارة: " : "Selected add-ons: "}</span>
-                <strong className="text-gray-900 dark:text-white">{result.items.join(", ")}</strong>
+                <span className="text-gray-500 dark:text-gray-400">
+                  {isAr ? "الخصائص المختارة: " : "Selected features: "}
+                </span>
+                <strong className="text-gray-900 dark:text-white">
+                  {result.items.map(featureName).join("، ")}
+                </strong>
               </div>
             )}
           </div>

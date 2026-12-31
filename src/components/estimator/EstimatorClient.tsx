@@ -18,7 +18,7 @@ import {
   ArrowDownIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
-import EstimateResultPanel from "./EstimateResultPanel";
+import EstimateResultPanel, { formatLocalCurrency } from "./EstimateResultPanel";
 import type {
   AnalyzeDraft,
   AnalyzeResponse,
@@ -26,6 +26,7 @@ import type {
   EstimateResponse,
   PackageChoice,
   ProjectTypeId,
+  StoreBuild,
 } from "@/types/estimator";
 
 interface EstimatorClientProps {
@@ -40,11 +41,16 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
   const locale = useLocale();
   const isAr = locale === "ar";
 
-  const [catalog, setCatalog] = useState<EstimatorCatalog | null>(initialCatalog);
-  const [reloadingCatalog, setReloadingCatalog] = useState(!initialCatalog);
+  const validInitialCatalog =
+    initialCatalog && initialCatalog.version === "local-v2"
+      ? initialCatalog
+      : null;
+
+  const [catalog, setCatalog] = useState<EstimatorCatalog | null>(validInitialCatalog);
+  const [reloadingCatalog, setReloadingCatalog] = useState(!validInitialCatalog);
 
   useEffect(() => {
-    if (initialCatalog) return;
+    if (validInitialCatalog) return;
     let active = true;
     (async () => {
       try {
@@ -53,7 +59,11 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
         });
         if (active && res.ok) {
           const data: EstimatorCatalog = await res.json();
-          if (Array.isArray(data?.markets) && Array.isArray(data?.bases)) {
+          if (
+            data?.version === "local-v2" &&
+            Array.isArray(data?.markets) &&
+            Array.isArray(data?.bases)
+          ) {
             setCatalog(data);
           }
         }
@@ -64,7 +74,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
     return () => {
       active = false;
     };
-  }, [initialCatalog, locale]);
+  }, [validInitialCatalog, locale]);
 
   // Flow & entry state
   const [entryMode, setEntryMode] = useState<EntryMode>("describe");
@@ -82,6 +92,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
 
   // Editable scope state
   const [projectType, setProjectType] = useState<ProjectTypeId | "">("company");
+  const [storeBuild, setStoreBuild] = useState<StoreBuild>("any");
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [exceptions, setExceptions] = useState<string[]>(["none"]);
   const [confirmed, setConfirmed] = useState(false);
@@ -192,6 +203,9 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
     });
 
     setProjectType(nextType);
+    if (nextType !== "store") {
+      setStoreBuild("any");
+    }
     setSelectedItems(compatibleItems);
     setTypeChangeNotice(
       removedNames.length > 0 ? `${t("typeChangeWarning")} ${removedNames.join(", ")}` : null
@@ -296,8 +310,12 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
         setAnsweredQuestions({});
         if (data.draft.type && data.draft.type !== "unknown") {
           setProjectType(data.draft.type);
+          if (data.draft.type !== "store") {
+            setStoreBuild("any");
+          }
         } else {
           setProjectType("unknown");
+          setStoreBuild("any");
         }
         setSelectedItems(data.draft.items || []);
         const draftExceptions = (data.draft.reviewReasons || []).filter((r) =>
@@ -382,6 +400,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
           market,
           packageChoice,
           type: projectType || "unknown",
+          storeBuild: projectType === "store" ? storeBuild : "any",
           items: selectedItems,
           exceptions,
           confirmed: true,
@@ -392,7 +411,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
       const data = await res.json();
       if (seq !== estimateSeqRef.current) return;
 
-      if (res.status === 409 && data.code === "version_mismatch") {
+      if (res.status === 409 && (data.code === "version_mismatch" || data.code === "draft_token_invalid")) {
         setEstimateError(data.message);
         await handleRetryCatalog();
         setConfirmed(false);
@@ -436,6 +455,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
     setAnsweredQuestions({});
     setAnalyzeError(null);
     setProjectType("company");
+    setStoreBuild("any");
     setSelectedItems([]);
     setExceptions(["none"]);
     setTrack("custom");
@@ -533,7 +553,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                 <option value="OTHER">{t("marketOther")}</option>
               </select>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {selectedMarketObj?.note || t("marketHint")}
+                {t("marketHint")}
               </p>
             </div>
 
@@ -903,6 +923,46 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                   {typeChangeNotice}
                 </div>
               )}
+
+              {/* Store-Only Build Method Filter (any / platform / bespoke) */}
+              {projectType === "store" && catalog.storeBuilds?.length > 0 && (
+                <fieldset className="pt-4 border-t border-gray-100 dark:border-gray-800 space-y-2.5">
+                  <legend className="text-sm font-semibold text-gray-900 dark:text-white">
+                    {t("storeBuildLabel")}
+                  </legend>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t("storeBuildHint")}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {catalog.storeBuilds.map((opt) => {
+                      const active = storeBuild === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setStoreBuild(opt.id);
+                            markDirty();
+                          }}
+                          aria-pressed={active}
+                          className={`text-start rounded-xl border p-3 transition-all cursor-pointer ${
+                            active
+                              ? "border-primary bg-primary/10 ring-1 ring-primary/40"
+                              : "border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 hover:border-gray-300 dark:hover:border-gray-700"
+                          }`}
+                        >
+                          <div className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
+                            {opt.label}
+                          </div>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                            {opt.help}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
             </section>
 
             {/* Grouped Add-on Features (only shown for Custom track) */}
@@ -1090,6 +1150,7 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                 selectedScope={{
                   market,
                   type: projectType,
+                  storeBuild: projectType === "store" ? storeBuild : "any",
                   items: selectedItems,
                   exceptions,
                   packageChoice: effectivePackageChoice,
@@ -1159,7 +1220,15 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
               {result && !isStale && result.status === "estimated" && (
                 <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4 space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-primary">
-                    <span>{isAr ? "النطاق التقديري (USD)" : "Planning Range (USD)"}</span>
+                    <span>
+                      {result.basis === "documented_subset"
+                        ? isAr
+                          ? "متوسط العروض المطابقة"
+                          : "Matched Offers Mean"
+                        : isAr
+                          ? "متوسط أسعار التأسيس"
+                          : "Published Setup Mean"}
+                    </span>
                     <span className="font-mono text-[10px] opacity-80">{result.version}</span>
                   </div>
                   <div
@@ -1168,17 +1237,17 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                       isAr ? "text-right" : "text-left"
                     }`}
                   >
-                    ${result.usd.low.toLocaleString("en-US")} – ${result.usd.high.toLocaleString("en-US")}
+                    {formatLocalCurrency(result.selected.mean, result.currency)}
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
                     <span>
-                      {isAr ? "المرجعي:" : "Ref:"}{" "}
+                      {isAr ? "الوسيط:" : "Median:"}{" "}
                       <strong dir="ltr" className="font-mono text-primary">
-                        ${result.usd.reference.toLocaleString("en-US")}
+                        {formatLocalCurrency(result.selected.median, result.currency)}
                       </strong>
                     </span>
-                    <span dir="ltr" className="font-mono text-gray-500 dark:text-gray-400">
-                      {result.hours.low}–{result.hours.high} {t("hoursUnit")}
+                    <span className="text-gray-500 dark:text-gray-400">
+                      {isAr ? `${result.selected.n} عروض` : `${result.selected.n} offers`}
                     </span>
                   </div>
                   <button
@@ -1189,8 +1258,22 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                     className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                   >
                     <ArrowDownIcon className="h-3 w-3" />
-                    <span>{isAr ? "اعرض التفاصيل والمنهجية" : "Jump to full breakdown"}</span>
+                    <span>{isAr ? "اعرض المصادر والمنهجية" : "Jump to sources & details"}</span>
                   </button>
+                </div>
+              )}
+
+              {result && !isStale && result.status === "benchmark_only" && (
+                <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <ExclamationTriangleIcon className="h-4 w-4 shrink-0" />
+                    <span>{isAr ? "يحتاج عرض سعر مخصص" : "Custom quote needed"}</span>
+                  </div>
+                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/90 leading-relaxed">
+                    {isAr
+                      ? `للمقارنة فقط — متوسط الفئة (${result.base.n} عروض): ${formatLocalCurrency(result.base.mean, result.currency)}`
+                      : `For comparison only — category mean (${result.base.n} offers): ${formatLocalCurrency(result.base.mean, result.currency)}`}
+                  </p>
                 </div>
               )}
 

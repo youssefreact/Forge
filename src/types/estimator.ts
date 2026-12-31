@@ -4,10 +4,24 @@ export type ProjectTypeId = "landing" | "company" | "store" | "portal" | "unknow
 
 export type PackageChoice = "custom" | "ready_made";
 
-export interface HourTriple {
-  low: number;
-  reference: number;
-  high: number;
+export type StoreBuild = "any" | "platform" | "bespoke";
+
+export interface PriceStats {
+  n: number;
+  mean: number;
+  median: number;
+  q25: number;
+  q75: number;
+  minimum: number;
+  maximum: number;
+}
+
+export interface OfferSource {
+  id: string;
+  url: string;
+  noteAr: string | null;
+  storeBuild: string | null;
+  documented: string[];
 }
 
 export interface EstimatorMarket {
@@ -17,11 +31,11 @@ export interface EstimatorMarket {
   nameEn: string;
   currency: string;
   computable: boolean;
-  source: "directory_sample" | "guide";
-  storeProxy: boolean;
-  sampleSize: number | null;
-  sourceUrl: string | null;
-  note: string | null;
+  offerCounts: {
+    landing: number;
+    company: number;
+    store: number;
+  };
 }
 
 export interface EstimatorBase {
@@ -30,7 +44,7 @@ export interface EstimatorBase {
   description: string;
   includedSummary: string[];
   included: string[];
-  hours: HourTriple;
+  manualReviewOnly?: boolean;
 }
 
 export interface EstimatorFeature {
@@ -39,7 +53,12 @@ export interface EstimatorFeature {
   name: string;
   help: string;
   onlyFor: string[] | null;
-  hours: HourTriple;
+}
+
+export interface EstimatorStoreBuildOption {
+  id: StoreBuild;
+  label: string;
+  help: string;
 }
 
 export interface EstimatorExceptionOption {
@@ -56,21 +75,22 @@ export interface EstimatorQuestion {
 export interface EstimatorCatalog {
   version: string;
   snapshot: string;
-  rateCurrency: string;
   locale: EstimatorLocale;
   aiAvailable: boolean;
-  sources: {
-    web?: string;
-    store?: string;
-  };
   markets: EstimatorMarket[];
   bases: EstimatorBase[];
   features: EstimatorFeature[];
+  storeBuilds: EstimatorStoreBuildOption[];
   exceptions: EstimatorExceptionOption[];
   questions: Record<string, EstimatorQuestion>;
   exclusions: string[];
+  methodology: {
+    unit: string;
+    population: string;
+    documentedMeaning: string;
+    snapshot: string;
+  };
   assumptions: {
-    hoursProvisional: boolean;
     contentByClient: boolean;
     aiImpactOnPrice: boolean;
     marketScope: string;
@@ -107,75 +127,78 @@ export type AnalyzeResponse =
       message: string;
     };
 
-export interface FxInfo {
-  available: boolean;
-  currency: string;
-  reason?: string;
-  ratePerUsd?: number;
-  convention?: string;
-  source?: string;
-  snapshotDate?: string;
-  amount?: {
-    low: number;
-    reference: number;
-    high: number;
-  };
-}
-
-export interface EstimatedResult {
+export interface LocalEstimatedResult {
   status: "estimated";
+  basis: "category" | "documented_subset";
   version: string;
   snapshot: string;
   market: string;
   marketName: string;
-  localCurrency: string;
+  currency: string;
   type: string;
+  storeBuild: StoreBuild;
   packageChoice: PackageChoice;
   included: string[];
   items: string[];
-  hours: HourTriple;
-  rateUsd: {
-    low: number;
-    high: number;
-  };
-  usd: {
-    low: number;
-    reference: number;
-    high: number;
-  };
-  fx: FxInfo;
-  breakdown: {
-    base: {
-      id: string;
-      name: string;
-      hours: HourTriple;
-    };
-    included: Array<{ id: string; name: string }>;
-    addons: Array<{ id: string; name: string; hours: HourTriple }>;
-  };
-  source: {
-    kind: "sample" | "guide";
-    storeProxy: boolean;
+  matchedN: number;
+  selected: PriceStats;
+  base: null;
+  sources: OfferSource[];
+  methodology: {
+    population: string;
+    documentedMeaning: string;
     snapshot: string;
-    sampleSize: number | null;
-    url: string;
+  };
+  exclusions: string[];
+}
+
+export interface BenchmarkOnlyResult {
+  status: "benchmark_only";
+  basis: "benchmark_only";
+  version: string;
+  snapshot: string;
+  market: string;
+  marketName: string;
+  currency: string;
+  type: string;
+  storeBuild: StoreBuild;
+  packageChoice: PackageChoice;
+  included: string[];
+  items: string[];
+  matchedN: number;
+  selected: null;
+  base: PriceStats;
+  sources: OfferSource[];
+  methodology: {
+    population: string;
+    documentedMeaning: string;
+    snapshot: string;
   };
   exclusions: string[];
 }
 
 export interface ManualReviewResult {
   status: "manual_review";
+  basis: "manual_review";
   version: string;
   snapshot: string;
   market: string;
   marketName: string;
+  currency: string | null;
   type: string | null;
+  storeBuild: StoreBuild;
   packageChoice: PackageChoice;
   included: string[];
   items: string[];
+  matchedN: null;
+  selected: null;
+  base: null;
   reasons: ReasonExplanation[];
   reasonCodes: string[];
   exclusions: string[];
 }
 
-export type EstimateResponse = EstimatedResult | ManualReviewResult;
+export type EstimateResponse =
+  | LocalEstimatedResult
+  | BenchmarkOnlyResult
+  | ManualReviewResult;
