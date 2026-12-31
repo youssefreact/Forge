@@ -26,6 +26,8 @@ interface EstimateResultPanelProps {
   result: EstimateResponse;
   isStale: boolean;
   isRefreshing: boolean;
+  quoteOpenSignal?: number;
+  printSignal?: number;
   selectedScope: {
     market: string;
     type: ProjectTypeId | "";
@@ -56,6 +58,8 @@ export default function EstimateResultPanel({
   result,
   isStale,
   isRefreshing,
+  quoteOpenSignal = 0,
+  printSignal = 0,
   selectedScope,
   onRefresh,
   onEdit,
@@ -69,6 +73,25 @@ export default function EstimateResultPanel({
   const [weeklyCapacity, setWeeklyCapacity] = useState(30);
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const [copied, setCopied] = useState(false);
+  const quoteFormRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (quoteOpenSignal > 0 && !isStale) {
+      setShowQuoteForm(true);
+      setTimeout(() => {
+        quoteFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 80);
+    }
+  }, [quoteOpenSignal, isStale]);
+
+  React.useEffect(() => {
+    if (printSignal > 0 && !isStale) {
+      setShowBreakdown(true);
+      setTimeout(() => {
+        window.print();
+      }, 100);
+    }
+  }, [printSignal, isStale]);
 
   // Quote submission state
   const [quoteName, setQuoteName] = useState("");
@@ -611,7 +634,10 @@ export default function EstimateResultPanel({
 
       {/* Inline Review-Before-Send Quote Request Form */}
       {showQuoteForm && !isStale && (
-        <div className="no-print rounded-2xl border border-primary/30 bg-white/95 dark:bg-[#0c1424]/95 p-5 sm:p-7 shadow-md space-y-4">
+        <div
+          ref={quoteFormRef}
+          className="no-print rounded-2xl border border-primary/30 bg-white/95 dark:bg-[#0c1424]/95 p-5 sm:p-7 shadow-md space-y-4"
+        >
           <div>
             <h3 className="text-lg font-heading font-bold text-gray-900 dark:text-white">
               {t("quoteModalTitle")}

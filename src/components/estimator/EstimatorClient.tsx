@@ -12,6 +12,11 @@ import {
   ChevronDownIcon,
   GlobeAltIcon,
   ShieldCheckIcon,
+  PaperAirplaneIcon,
+  PrinterIcon,
+  XMarkIcon,
+  ArrowDownIcon,
+  ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
 import EstimateResultPanel from "./EstimateResultPanel";
 import type {
@@ -88,6 +93,8 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
   const [result, setResult] = useState<EstimateResponse | null>(null);
   const [isStale, setIsStale] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+  const [quoteOpenSignal, setQuoteOpenSignal] = useState(0);
+  const [printSignal, setPrintSignal] = useState(0);
 
   // Race-condition guards
   const analyzeSeqRef = useRef(0);
@@ -1078,6 +1085,8 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
                 result={result}
                 isStale={isStale}
                 isRefreshing={estimating}
+                quoteOpenSignal={quoteOpenSignal}
+                printSignal={printSignal}
                 selectedScope={{
                   market,
                   type: projectType,
@@ -1096,101 +1105,276 @@ export default function EstimatorClient({ initialCatalog }: EstimatorClientProps
           )}
         </div>
 
-        {/* Quiet Sticky Summary Sidebar (Desktop) + Collapsible on Mobile */}
+        {/* Sticky Scope & Action Command Center (Desktop) + Collapsible on Mobile */}
         <aside className="no-print lg:col-span-4 lg:sticky lg:top-8 space-y-4">
-          <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/90 dark:bg-[#0c1424]/90 backdrop-blur-md p-5 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setMobileSummaryOpen((o) => !o)}
-              className="flex w-full items-center justify-between lg:cursor-default"
-            >
-              <h2 className="text-sm font-heading font-bold text-gray-900 dark:text-white">
-                {t("summaryTitle")}
-              </h2>
-              <ChevronDownIcon
-                className={`h-4 w-4 text-gray-500 lg:hidden transition-transform ${
-                  mobileSummaryOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
+          <div className="rounded-2xl sm:rounded-3xl border border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-[#0c1424]/95 backdrop-blur-xl p-5 shadow-md shadow-black/[0.03] dark:shadow-black/25">
+            {/* Header + Live Status Pill */}
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileSummaryOpen((o) => !o)}
+                className="flex flex-1 items-center justify-between lg:cursor-default text-start"
+              >
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm sm:text-base font-heading font-bold text-gray-900 dark:text-white">
+                    {t("summaryTitle")}
+                  </h2>
+                  {result && !isStale ? (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        result.status === "estimated"
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                          : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          result.status === "estimated" ? "bg-emerald-500" : "bg-amber-500"
+                        }`}
+                      />
+                      {result.status === "estimated"
+                        ? isAr
+                          ? "جاهز"
+                          : "Ready"
+                        : isAr
+                          ? "مراجعة"
+                          : "Review"}
+                    </span>
+                  ) : isStale ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                      {isAr ? "يحتاج تحديث" : "Outdated"}
+                    </span>
+                  ) : null}
+                </div>
+                <ChevronDownIcon
+                  className={`h-4 w-4 text-gray-500 lg:hidden transition-transform ${
+                    mobileSummaryOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            </div>
 
-            <div className={`${mobileSummaryOpen ? "block" : "hidden lg:block"} mt-4 space-y-3 text-xs`}>
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-gray-100 dark:border-gray-800">
-                <span className="text-gray-500 dark:text-gray-400">{isAr ? "السوق" : "Market"}</span>
-                <span className="font-semibold text-gray-900 dark:text-white">
-                  {selectedMarketObj ? `${selectedMarketObj.name} (${selectedMarketObj.currency})` : t("marketOther")}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-gray-100 dark:border-gray-800">
-                <span className="text-gray-500 dark:text-gray-400">{isAr ? "المسار" : "Track"}</span>
-                <span className="font-semibold text-gray-900 dark:text-white">
-                  {track === "ready_made" ? t("trackPackage") : t("trackCustom")}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-gray-100 dark:border-gray-800">
-                <span className="text-gray-500 dark:text-gray-400">{isAr ? "نوع المشروع" : "Project type"}</span>
-                <span className="font-semibold text-gray-900 dark:text-white text-end">
-                  {currentBase ? currentBase.name : isAr ? "غير محدد" : "Unspecified"}
-                </span>
-              </div>
-
-              {includedIds.length > 0 && (
-                <div className="space-y-1 pb-2.5 border-b border-gray-100 dark:border-gray-800">
-                  <div className="text-gray-500 dark:text-gray-400">{t("includedInBase")}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {includedIds.map((id) => {
-                      const f = catalog.features.find((x) => x.id === id);
-                      return (
-                        <span
-                          key={id}
-                          className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-                        >
-                          {f?.name ?? id}
-                        </span>
-                      );
-                    })}
+            <div className={`${mobileSummaryOpen ? "block" : "hidden lg:block"} mt-4 space-y-3.5 text-xs`}>
+              {/* Live Verified Result Preview (when fresh) */}
+              {result && !isStale && result.status === "estimated" && (
+                <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-primary">
+                    <span>{isAr ? "النطاق التقديري (USD)" : "Planning Range (USD)"}</span>
+                    <span className="font-mono text-[10px] opacity-80">{result.version}</span>
                   </div>
-                </div>
-              )}
-
-              {selectedItems.length > 0 && (
-                <div className="space-y-1 pb-2.5 border-b border-gray-100 dark:border-gray-800">
-                  <div className="text-gray-500 dark:text-gray-400">{t("featuresHeading")}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedItems.map((id) => {
-                      const f = catalog.features.find((x) => x.id === id);
-                      return (
-                        <span
-                          key={id}
-                          className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary"
-                        >
-                          {f?.name ?? id}
-                        </span>
-                      );
-                    })}
+                  <div
+                    dir="ltr"
+                    className={`font-mono text-xl font-extrabold tracking-tight text-gray-900 dark:text-white ${
+                      isAr ? "text-right" : "text-left"
+                    }`}
+                  >
+                    ${result.usd.low.toLocaleString("en-US")} – ${result.usd.high.toLocaleString("en-US")}
                   </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                    <span>
+                      {isAr ? "المرجعي:" : "Ref:"}{" "}
+                      <strong dir="ltr" className="font-mono text-primary">
+                        ${result.usd.reference.toLocaleString("en-US")}
+                      </strong>
+                    </span>
+                    <span dir="ltr" className="font-mono text-gray-500 dark:text-gray-400">
+                      {result.hours.low}–{result.hours.high} {t("hoursUnit")}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      resultSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                    }
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    <ArrowDownIcon className="h-3 w-3" />
+                    <span>{isAr ? "اعرض التفاصيل والمنهجية" : "Jump to full breakdown"}</span>
+                  </button>
                 </div>
               )}
 
-              {!exceptions.includes("none") && exceptions.length > 0 && (
-                <div className="rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
-                  {isAr
-                    ? `تم تحديد ${exceptions.length} متطلبات استثنائية (مراجعة يدوية)`
-                    : `${exceptions.length} exceptional item(s) flagged (manual review)`}
+              {result && !isStale && result.status === "manual_review" && (
+                <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <ExclamationTriangleIcon className="h-4 w-4 shrink-0" />
+                    <span>{isAr ? "يتطلب مراجعة يدوية" : "Manual review required"}</span>
+                  </div>
+                  <p className="text-[11px] text-amber-800/90 dark:text-amber-200/90 leading-relaxed">
+                    {isAr
+                      ? `تم رصد ${result.reasons.length} سبب يحتاج تقييم شخصي بدل تقدير تلقائي.`
+                      : `${result.reasons.length} item(s) flagged for personal scoping instead of an automated estimate.`}
+                  </p>
                 </div>
               )}
 
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
-                {result && !isStale
-                  ? result.status === "estimated"
-                    ? `${isAr ? "التقدير جاهز" : "Estimate ready"} (${catalog.version})`
-                    : isAr
-                      ? "تم تحديد مراجعة يدوية للنطاق."
-                      : "Routed to manual review."
-                  : t("summaryPending")}
-              </p>
+              {/* Compact Scope Details */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
+                  <span className="text-gray-500 dark:text-gray-400">{isAr ? "السوق" : "Market"}</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">
+                    {selectedMarketObj ? `${selectedMarketObj.name} (${selectedMarketObj.currency})` : t("marketOther")}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
+                  <span className="text-gray-500 dark:text-gray-400">{isAr ? "المسار" : "Track"}</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">
+                    {track === "ready_made" ? t("trackPackage") : t("trackCustom")}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
+                  <span className="text-gray-500 dark:text-gray-400">{isAr ? "نوع المشروع" : "Project type"}</span>
+                  <span className="font-semibold text-gray-900 dark:text-white text-end">
+                    {currentBase ? currentBase.name : isAr ? "غير محدد" : "Unspecified"}
+                  </span>
+                </div>
+
+                {includedIds.length > 0 && (
+                  <div className="space-y-1.5 pb-2 border-b border-gray-100 dark:border-gray-800">
+                    <div className="text-gray-500 dark:text-gray-400">{t("includedInBase")}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {includedIds.map((id) => {
+                        const f = catalog.features.find((x) => x.id === id);
+                        return (
+                          <span
+                            key={id}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+                          >
+                            <CheckIcon className="h-3 w-3" />
+                            <span>{f?.name ?? id}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {selectedItems.length > 0 && (
+                  <div className="space-y-1.5 pb-2 border-b border-gray-100 dark:border-gray-800">
+                    <div className="text-gray-500 dark:text-gray-400">{t("featuresHeading")}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedItems.map((id) => {
+                        const f = catalog.features.find((x) => x.id === id);
+                        return (
+                          <span
+                            key={id}
+                            className="inline-flex items-center gap-1 rounded-full bg-primary/10 ps-2.5 pe-1.5 py-0.5 text-[11px] font-medium text-primary"
+                          >
+                            <span>{f?.name ?? id}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFeature(id)}
+                              aria-label={isAr ? `إزالة ${f?.name ?? id}` : `Remove ${f?.name ?? id}`}
+                              className="rounded-full p-0.5 hover:bg-primary/20 transition-colors cursor-pointer"
+                            >
+                              <XMarkIcon className="h-3 w-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {!exceptions.includes("none") && exceptions.length > 0 && (
+                  <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+                    {isAr
+                      ? `تم تحديد ${exceptions.length} متطلبات استثنائية (مراجعة يدوية)`
+                      : `${exceptions.length} exceptional item(s) flagged (manual review)`}
+                  </div>
+                )}
+              </div>
+
+              {/* Sticky Action Dock */}
+              <div className="pt-3 border-t border-gray-200/80 dark:border-gray-800 space-y-2.5">
+                {!result || isStale ? (
+                  <>
+                    <label className="flex items-start gap-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 p-2.5 text-[11px] text-gray-700 dark:text-gray-300 cursor-pointer hover:border-primary/40 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={confirmed}
+                        onChange={(e) => {
+                          setConfirmed(e.target.checked);
+                          setEstimateError(null);
+                        }}
+                        className="mt-0.5 h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary shrink-0"
+                      />
+                      <span className="leading-relaxed">
+                        {isAr
+                          ? "راجعت النطاق والسوق وموافق على حساب التقدير"
+                          : "I reviewed the scope & market to calculate"}
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleCalculate}
+                      disabled={estimating || !confirmed}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    >
+                      {isStale ? (
+                        <ArrowPathIcon className={`h-4 w-4 ${estimating ? "animate-spin" : ""}`} />
+                      ) : (
+                        <ShieldCheckIcon className="h-4 w-4" />
+                      )}
+                      <span>
+                        {estimating
+                          ? t("calculatingBtn")
+                          : isStale
+                            ? t("refreshEstimateBtn")
+                            : t("calculateBtn")}
+                      </span>
+                    </button>
+
+                    {estimateError && (
+                      <p role="alert" className="text-[11px] text-red-500 leading-relaxed">
+                        {estimateError}
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="w-full rounded-xl py-2 text-xs font-medium text-gray-500 hover:text-red-500 hover:bg-red-500/5 transition-colors cursor-pointer"
+                    >
+                      {t("resetBtn")}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setQuoteOpenSignal((n) => n + 1)}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all cursor-pointer"
+                    >
+                      <PaperAirplaneIcon className="h-4 w-4" />
+                      <span>{t("ctaQuote")}</span>
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPrintSignal((n) => n + 1)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2.5 text-xs font-semibold text-gray-800 dark:text-gray-200 hover:border-primary hover:text-primary transition-colors cursor-pointer"
+                      >
+                        <PrinterIcon className="h-3.5 w-3.5" />
+                        <span>{isAr ? "حفظ PDF" : "Save PDF"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleReset}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-800 px-3 py-2.5 text-xs font-medium text-gray-600 dark:text-gray-400 hover:border-red-500/40 hover:text-red-500 transition-colors cursor-pointer"
+                      >
+                        <ArrowPathIcon className="h-3.5 w-3.5" />
+                        <span>{t("resetBtn")}</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </aside>
